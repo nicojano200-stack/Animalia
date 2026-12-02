@@ -6,10 +6,18 @@ level=root/'src/level.js'
 maps=[json.loads((root/'levels'/f'{name}.json').read_text()) for name in ['tutorial-01','tutorial-02','tutorial-03','tutorial-04','home']]
 level.write_text(re.sub(r'/\* MAP_DATA_START \*/.*?/\* MAP_DATA_END \*/',lambda _: '/* MAP_DATA_START */ '+json.dumps(maps,separators=(',',':'))+' /* MAP_DATA_END */',level.read_text(),flags=re.S))
 order='config input physics player level parkour adventure shaman camera emotes chat bubbles background audio particles debug tutorial economy ui hamster main'.split()
-parts=[]
-for name in order:
-    s=(root/'src'/f'{name}.js').read_text()
-    s=re.sub(r'^import .*?;\s*$', '', s, flags=re.M)
-    s=re.sub(r'\bexport\s+(?=(?:async\s+)?(?:const|function|let|class)\b)', '', s)
-    parts.append(f'\n// ===== {name}.js =====\n'+s)
-(root/'offline.js').write_text('(function(){"use strict";\n'+''.join(parts)+'\nboot().catch(e=>{console.error(e);document.getElementById("loading").textContent="Unable to start Animalia.";});\n})();\n')
+
+def classic_module(name):
+    source = (root / 'src' / f'{name}.js').read_text()
+    source = re.sub(r'^import .*?;\s*$', '', source, flags=re.M)
+    source = re.sub(r'\bexport\s+(?=(?:async\s+)?(?:const|function|let|class)\b)', '', source)
+    return f'\n// ===== {name}.js =====\n'+source
+
+game = ''.join(classic_module(name) for name in order)
+preview = classic_module('hamster-atlas') + classic_module('hamster-preview')
+launch_game = 'boot().catch(e=>{console.error(e);document.getElementById("loading").textContent="Unable to start Animalia.";});'
+(root/'offline.js').write_text(
+    '(function(){"use strict";\n' + game +
+    '\nif (document.currentScript?.dataset.entry === "hamster-preview") {\n' + preview +
+    '\n} else {\n' + launch_game + '\n}\n})();\n'
+)

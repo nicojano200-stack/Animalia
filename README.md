@@ -47,7 +47,12 @@ New players start at Tutorial 01. Only the current lesson is accessible until al
 
 ## Hamster character preview
 
-Run `python -m http.server 8765` from the repository and open
+For a local playtest, extract the entire source ZIP. Open
+`src/hamster-preview.html` in Chrome to review poses and export a sprite sheet.
+Select **Back to Animalia** to play the game, or open `index.html` in the extracted
+folder. Both pages run locally without a build step or server.
+
+For development, run `python -m http.server 8765` from the repository and open
 `http://localhost:8765/src/hamster-preview.html`. Review the idle, walking,
 running, jumping, falling, landing, sitting, sleeping, dancing, wall sliding,
 wall jumping, celebrating, crying, and waving clips. Roll and vine hang are

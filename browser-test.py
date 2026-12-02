@@ -3,15 +3,15 @@ from pathlib import Path
 import os,sys
 from playwright.sync_api import sync_playwright
 html=Path(sys.argv[1]).read_text()
-needle='  requestAnimationFrame(frame);\n}'
+needle='async function boot(){'
 assert html.count(needle) == 1
 # Keep rendering live, but advance fixed steps explicitly for reproducible keyboard tests.
 auto_tick = "if(state.status==='playing'&&!ui.menuOpen()&&!farmUI?.isOpen()&&!changing){acc+=dt;"
 assert html.count(auto_tick) == 1, 'The standalone game loop changed'
 html = html.replace(auto_tick, "if(false){acc+=dt;")
-html=html.replace(needle,'''  globalThis.__tutorialTest={state:()=>({status:state.status,mode:state.mode,tutorial:state.tutorial,p:state.player,cam:{...cam}}),advance:n=>{for(let i=0;i<n;i++)tick();ui.update(state);},rig:{spawnPlayer,bodyRect,createHamsterRig,drawHamsterRig,config}};
-  requestAnimationFrame(frame);
-}''')
+html=html.replace(needle,needle+'''
+  globalThis.__tutorialTest={state:()=>({status:state.status,mode:state.mode,tutorial:state.tutorial,p:state.player,cam:{...cam}}),advance:n=>{for(let i=0;i<n;i++)tick();ui.update(state);},rig:{spawnPlayer,bodyRect,createHamsterRig,drawHamsterRig,config}};
+''')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     page=browser.new_page(viewport={'width':1280,'height':800});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
