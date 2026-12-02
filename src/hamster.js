@@ -393,6 +393,45 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   ctx.restore();return true;
 }
 
+// Image-only tutorial mentor, deliberately separate from the player and owner skin.
+const guideFoxRows=Object.freeze({
+  idle:[0,8,10],walk:[1,8,12],run:[2,8,16],jump:[3,6,16],
+  fall:[4,4,10],land:[5,4,16],sit:[6,4,8],sleep:[7,4,6],
+  dance:[8,8,12],celebrate:[9,6,12],cry:[10,4,10],wave:[11,4,10],
+  wallSlide:[4,4,10],wallJump:[3,6,16],vine:[3,6,8],roll:[2,8,16]
+});
+let guideFoxImage=null;
+function drawGuideFox(ctx,player,name,age,options,config){
+  if(typeof Image==='undefined'||!globalThis.ANIMALIA_DEV_FOX_ATLAS)return false;
+  if(!guideFoxImage){guideFoxImage=new Image();guideFoxImage.decoding='async';guideFoxImage.src=globalThis.ANIMALIA_DEV_FOX_ATLAS;}
+  if(!guideFoxImage.complete||guideFoxImage.naturalWidth!==896||guideFoxImage.naturalHeight!==1344)return false;
+  const [row,count,rate]=guideFoxRows[name]||guideFoxRows.idle;
+  const time=Math.max(0,age||0);
+  let frame=Math.floor(time*rate)%count;
+  if(name==='jump'||name==='wallJump'){
+    const speed=config.jumpVelocity||560;
+    frame=Math.min(count-1,Math.floor(clamp01(options.clip?time/.32:1-Math.abs(player.vy||0)/speed)*count));
+  }
+  if(name==='land')frame=Math.min(count-1,Math.floor(clamp01(time/clips.land.period)*count));
+  if(name==='vine')frame=2;
+  const unit=112;
+  const size=96*(name==='fall'||name==='wallSlide'?1.17:name==='dance'||name==='celebrate'?1.05:1);
+  const anchor=size*101/unit;
+  const breath=name==='idle'||name==='sleep'?Math.sin(time*cycle/1.4):0;
+  const moving=name==='walk'||name==='run';
+  const bounce=moving?Math.abs(Math.sin(time*rate*Math.PI/4))*.9:0;
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.translate(0,-bounce);
+  if(name==='vine')ctx.rotate(Math.max(-.15,Math.min(.15,(player.vx||0)/1500)));
+  ctx.scale(1-.012*breath,1+.018*breath);
+  ctx.drawImage(guideFoxImage,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
+  if(player.carrying){
+    ctx.lineWidth=1.2;oval(ctx,15,-12,5.2,6.1,'#c57a46',outline,-.22);
+    oval(ctx,14,-15.5,5.7,2.9,'#a06640',outline,-.22);
+  }
+  ctx.restore();return true;
+}
+
 export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
@@ -408,6 +447,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
+  if(isFox&&options.guide===true&&drawGuideFox(ctx,player,name,age,options,config)){ctx.restore();return;}
   if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
   if(drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing)){ctx.restore();return;}
   // Custom outfits and developer fox retain the complete layered rig.
