@@ -1,6 +1,6 @@
 import {spawnPlayer,updatePlayer} from './player.js';
 import {emptyInput} from './input.js';
-import {acornReached,homeReached} from './parkour.js';
+import {acornReached,homeReached,createStage,stepStage} from './parkour.js';
 import {STEP} from './config.js';
 // Fixed-step tutorial progress, independent of the renderer and DOM.
 export const WALK_SECONDS=2;
@@ -82,4 +82,69 @@ export function advanceWallLesson(t,level,p,events){
  if(!p.carrying&&t.wallJumps>=2&&acornReached(level,p)){p.carrying=true;t.foodVisible=false;return 'pickup';}
  if(homeReached(level,p)){t.phase='wall-complete';return 'complete';}
  return null;
+}
+
+// The mentor rehearses independently of the live player and task progress.
+export function mentorCue(s,farmLessonStage){
+ const t=s.tutorial;if(!t||s.levelId==='home')return null;
+ const cue=(id,speech,keys='',steps=[])=>({id,speech,keys,steps});
+ if(t.phase==='controls'){
+  if(t.left<WALK_SECONDS-1e-8)return cue('left','Watch me hold A to walk left for two seconds. Then copy me!','A');
+  if(t.right<WALK_SECONDS-1e-8)return cue('right','Now hold D to walk right for two seconds.','D');
+  if(!t.jumps[0])return cue('jump-one','Stand at the first glowing marker and press W. Land on the marker!','W');
+  return cue('jump-two','Move toward the raised block and jump with D + W. Land on the second marker.','D + W');
+ }
+ if(t.phase==='reveal')return cue('reveal',t.revealTime<.7?'Well done!':t.revealTime<2.6?'Look, a golden acorn!':t.revealTime<3.55?'This is your hamster hole.':'Now collect the acorn and bring it home.');
+ if(t.phase==='food')return s.player.carrying?cue('return','Carry the acorn back to the hamster hole. Jump over the block on the way.','A + W'):cue('pickup','Follow me to the golden acorn. Touch it to pick it up.','D');
+ if(t.phase==='terrain'){
+  const next=TERRAIN_TASKS.find(q=>!t.terrainDone[q.id]);if(!next)return null;
+  const advice={vine:'Jump with W to catch the vine, release W, swing with A or D, then press W again to let go.',grass:'Walk across the grass with D.',ice:'Move with D, then release it and watch the slide.',spring:'Step onto the purple trampoline and let it bounce you!',chocolate:'Hold D through the sticky chocolate ground.',wood:'Walk onto the wooden ground with D.'};
+  return cue(next.id,advice[next.id],next.id==='vine'?'W → A/D → W':'D');
+ }
+ if(t.phase==='wall-demo')return cue('wall-watch','Watch my wall jumps, then repeat them.','A / D + W');
+ if(t.phase==='wall-quest')return cue('wall-copy',s.player.carrying?'Bring the acorn back to the hole!':'Your turn! Jump toward a wall, press W again, then steer to the opposite wall.','A / D + W');
+ if(s.levelId==='tutorial-04')return ({
+ 'shop-guide':cue('shop','First, open the Shop. Follow my example!','Click',['Open Shop','Choose Seeds']),
+ buy:cue('buy','Buy five free carrot seeds, one at a time.','Click',['Seeds','Carrot seed','Buy 1 × 5']),
+ plant:cue('plant','Choose empty soil, select your carrot seed, equip it and plant it.','Click',['Empty soil','Carrot seed','Equip','Plant 1 seed']),
+ grow:cue('grow','Wait five minutes, or use Free skip on a starter crop. Then harvest it.','Click',['Garden plot','Free skip / wait','Harvest']),
+ sell:cue('sell','Open your bag, select a carrot and sell one at a time.','Click',['Bag','Carrot','Sell 1'])
+ })[farmLessonStage]||null;
+ return null;
+}
+export function buildMentorDemo(level,cfg,id){
+ if(!level?.platforms||!['left','right','jump-one','jump-two','pickup','return','vine','grass','ice','spring','chocolate','wood'].includes(id))return [];
+ const ground=level.platforms.find(b=>b.id==='ground')||level.platforms[0],target=level.platforms.find(b=>b.id===id);
+ const first=level.jumpTargets?.[0],second=level.jumpTargets?.[1],spawn={...level.spawn};
+ if(id==='jump-one'&&first){spawn.x=first.x;spawn.y=first.y;}
+ if(id==='jump-two'&&second){spawn.x=second.x-155;spawn.y=ground.y;}
+ if(id==='pickup'&&level.acorn){spawn.x=level.acorn.x-150;spawn.y=ground.y;}
+ if(id==='return'&&level.hole){spawn.x=level.acorn.x;spawn.y=ground.y;}
+ if(id==='right')spawn.x=200;
+ if(target){spawn.x=target.x+35;spawn.y=target.y;}
+ if(id==='spring'&&target){spawn.x=target.x-75;spawn.y=ground.y;}
+ let p=spawnPlayer(spawn),stage=createStage(level),frames=[],caught=false,swing=0,released=false,returnJumped=false,delivered=false;
+ if(id==='return')p.carrying=true;
+ for(let i=0;i<(id==='return'?440:220);i++){
+  const keys=emptyInput();
+  if(id==='left')keys.left=i>1&&i<130;
+  if(id==='return'&&!delivered){keys.left=i>1;const launch=!returnJumped&&p.x<1320&&p.onGround;if(launch)returnJumped=true;keys.jump=returnJumped&&p.x>1050;keys.jumpPressed=launch;}
+  if(['right','grass','chocolate','wood'].includes(id))keys.right=i>1&&i<130;
+  if(id==='ice')keys.right=i>1&&i<20;
+  if(id==='spring')keys.right=i>1&&i<38;
+  if(id==='pickup')keys.right=!p.carrying&&i>1;
+  if(id==='jump-one'||id==='jump-two'){keys.jump=i>=4&&i<55;keys.jumpPressed=i===4;keys.right=id==='jump-two'&&i>=2&&p.x<(second?.x||0)-12;}
+  if(id==='vine'){
+   if(!caught){keys.jump=i>=4;keys.jumpPressed=i===4;}
+   else if(!released){swing++;keys.left=swing<25;keys.right=swing>=25;keys.jump=keys.jumpPressed=swing===73;if(keys.jumpPressed)released=true;}
+   else keys.right=i<175;
+  }
+  stage=stepStage(stage,level,p,cfg,STEP);
+  p=updatePlayer(p,keys,{width:level.width,platforms:stage.platforms,fans:[],vines:stage.vines},cfg,STEP).player;
+  if(p.vineId!=null)caught=true;
+  if(id==='pickup'&&acornReached(level,p))p.carrying=true;
+  if(id==='return'&&homeReached(level,p)){p.carrying=false;delivered=true;p.vx=0;}
+  frames.push({p:{...p},keys:{left:keys.left,right:keys.right,jump:keys.jump},vines:stage.vines.map(v=>({...v}))});
+ }
+ return frames;
 }

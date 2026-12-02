@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {DEVELOPER_CHARACTER_SKIN,localDeveloperSkin} from './src/local-character.js';
+const off={isDeveloper:true,enabled:false};
+const ordinary={isDeveloper:false,enabled:true};
+const developer={isDeveloper:true,enabled:true};
+assert.equal(localDeveloperSkin(),null);
+assert.equal(localDeveloperSkin(off),null);
+assert.equal(localDeveloperSkin(ordinary),null);
+assert.equal(localDeveloperSkin(developer),DEVELOPER_CHARACTER_SKIN);
+assert(Object.isFrozen(DEVELOPER_CHARACTER_SKIN));
+assert(Object.isFrozen(DEVELOPER_CHARACTER_SKIN.clothing));
+assert(Object.isFrozen(DEVELOPER_CHARACTER_SKIN.hat));
+assert(Object.isFrozen(DEVELOPER_CHARACTER_SKIN.accessory));
+assert.equal(DEVELOPER_CHARACTER_SKIN.clothing.id,'developer-cape');
+assert.equal(DEVELOPER_CHARACTER_SKIN.hat.id,'developer-goggles');
+assert.equal(DEVELOPER_CHARACTER_SKIN.variant,'dev-fox');
+console.log('PASS: developer appearance requires both local flags and exposes immutable render options.');

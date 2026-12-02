@@ -456,6 +456,71 @@ function advanceWallLesson(t,level,p,events){
  return null;
 }
 
+// The mentor rehearses independently of the live player and task progress.
+function mentorCue(s,farmLessonStage){
+ const t=s.tutorial;if(!t||s.levelId==='home')return null;
+ const cue=(id,speech,keys='',steps=[])=>({id,speech,keys,steps});
+ if(t.phase==='controls'){
+  if(t.left<WALK_SECONDS-1e-8)return cue('left','Watch me hold A to walk left for two seconds. Then copy me!','A');
+  if(t.right<WALK_SECONDS-1e-8)return cue('right','Now hold D to walk right for two seconds.','D');
+  if(!t.jumps[0])return cue('jump-one','Stand at the first glowing marker and press W. Land on the marker!','W');
+  return cue('jump-two','Move toward the raised block and jump with D + W. Land on the second marker.','D + W');
+ }
+ if(t.phase==='reveal')return cue('reveal',t.revealTime<.7?'Well done!':t.revealTime<2.6?'Look, a golden acorn!':t.revealTime<3.55?'This is your hamster hole.':'Now collect the acorn and bring it home.');
+ if(t.phase==='food')return s.player.carrying?cue('return','Carry the acorn back to the hamster hole. Jump over the block on the way.','A + W'):cue('pickup','Follow me to the golden acorn. Touch it to pick it up.','D');
+ if(t.phase==='terrain'){
+  const next=TERRAIN_TASKS.find(q=>!t.terrainDone[q.id]);if(!next)return null;
+  const advice={vine:'Jump with W to catch the vine, release W, swing with A or D, then press W again to let go.',grass:'Walk across the grass with D.',ice:'Move with D, then release it and watch the slide.',spring:'Step onto the purple trampoline and let it bounce you!',chocolate:'Hold D through the sticky chocolate ground.',wood:'Walk onto the wooden ground with D.'};
+  return cue(next.id,advice[next.id],next.id==='vine'?'W → A/D → W':'D');
+ }
+ if(t.phase==='wall-demo')return cue('wall-watch','Watch my wall jumps, then repeat them.','A / D + W');
+ if(t.phase==='wall-quest')return cue('wall-copy',s.player.carrying?'Bring the acorn back to the hole!':'Your turn! Jump toward a wall, press W again, then steer to the opposite wall.','A / D + W');
+ if(s.levelId==='tutorial-04')return ({
+ 'shop-guide':cue('shop','First, open the Shop. Follow my example!','Click',['Open Shop','Choose Seeds']),
+ buy:cue('buy','Buy five free carrot seeds, one at a time.','Click',['Seeds','Carrot seed','Buy 1 × 5']),
+ plant:cue('plant','Choose empty soil, select your carrot seed, equip it and plant it.','Click',['Empty soil','Carrot seed','Equip','Plant 1 seed']),
+ grow:cue('grow','Wait five minutes, or use Free skip on a starter crop. Then harvest it.','Click',['Garden plot','Free skip / wait','Harvest']),
+ sell:cue('sell','Open your bag, select a carrot and sell one at a time.','Click',['Bag','Carrot','Sell 1'])
+ })[farmLessonStage]||null;
+ return null;
+}
+function buildMentorDemo(level,cfg,id){
+ if(!level?.platforms||!['left','right','jump-one','jump-two','pickup','return','vine','grass','ice','spring','chocolate','wood'].includes(id))return [];
+ const ground=level.platforms.find(b=>b.id==='ground')||level.platforms[0],target=level.platforms.find(b=>b.id===id);
+ const first=level.jumpTargets?.[0],second=level.jumpTargets?.[1],spawn={...level.spawn};
+ if(id==='jump-one'&&first){spawn.x=first.x;spawn.y=first.y;}
+ if(id==='jump-two'&&second){spawn.x=second.x-155;spawn.y=ground.y;}
+ if(id==='pickup'&&level.acorn){spawn.x=level.acorn.x-150;spawn.y=ground.y;}
+ if(id==='return'&&level.hole){spawn.x=level.acorn.x;spawn.y=ground.y;}
+ if(id==='right')spawn.x=200;
+ if(target){spawn.x=target.x+35;spawn.y=target.y;}
+ if(id==='spring'&&target){spawn.x=target.x-75;spawn.y=ground.y;}
+ let p=spawnPlayer(spawn),stage=createStage(level),frames=[],caught=false,swing=0,released=false,returnJumped=false,delivered=false;
+ if(id==='return')p.carrying=true;
+ for(let i=0;i<(id==='return'?440:220);i++){
+  const keys=emptyInput();
+  if(id==='left')keys.left=i>1&&i<130;
+  if(id==='return'&&!delivered){keys.left=i>1;const launch=!returnJumped&&p.x<1320&&p.onGround;if(launch)returnJumped=true;keys.jump=returnJumped&&p.x>1050;keys.jumpPressed=launch;}
+  if(['right','grass','chocolate','wood'].includes(id))keys.right=i>1&&i<130;
+  if(id==='ice')keys.right=i>1&&i<20;
+  if(id==='spring')keys.right=i>1&&i<38;
+  if(id==='pickup')keys.right=!p.carrying&&i>1;
+  if(id==='jump-one'||id==='jump-two'){keys.jump=i>=4&&i<55;keys.jumpPressed=i===4;keys.right=id==='jump-two'&&i>=2&&p.x<(second?.x||0)-12;}
+  if(id==='vine'){
+   if(!caught){keys.jump=i>=4;keys.jumpPressed=i===4;}
+   else if(!released){swing++;keys.left=swing<25;keys.right=swing>=25;keys.jump=keys.jumpPressed=swing===73;if(keys.jumpPressed)released=true;}
+   else keys.right=i<175;
+  }
+  stage=stepStage(stage,level,p,cfg,STEP);
+  p=updatePlayer(p,keys,{width:level.width,platforms:stage.platforms,fans:[],vines:stage.vines},cfg,STEP).player;
+  if(p.vineId!=null)caught=true;
+  if(id==='pickup'&&acornReached(level,p))p.carrying=true;
+  if(id==='return'&&homeReached(level,p)){p.carrying=false;delivered=true;p.vx=0;}
+  frames.push({p:{...p},keys:{left:keys.left,right:keys.right,jump:keys.jump},vines:stage.vines.map(v=>({...v}))});
+ }
+ return frames;
+}
+
 // ===== economy.js =====
 // Persistent, local beginner economy. All transactions are single-item.
 const CARROT_GROW_MS=300000;
@@ -572,6 +637,8 @@ function createFarmUI(actions){
 
 
 
+
+
 function createUI(actions){const $=id=>document.getElementById(id);let toastTimer=0;const bind=(id,fn)=>$(id).addEventListener('click',e=>{fn(e);if(e.currentTarget instanceof HTMLButtonElement)e.currentTarget.blur();});
   const showToast=text=>{$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1800);};
   const wheel=()=>{$('emoteWheel').hidden=!$('emoteWheel').hidden;$('emoteToggle').setAttribute('aria-expanded',String(!$('emoteWheel').hidden));};const tune=()=>{$('tuning').hidden=!$('tuning').hidden;actions.clearInput();};const debug=()=>{$('debug').hidden=!$('debug').hidden;};
@@ -595,6 +662,45 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLSelectElement){if(e.code==='Escape'&&!$('tuning').hidden){e.preventDefault();tune();}return;}
     if(e.repeat)return;if(['Tab','F1','F2','Escape'].includes(e.code))e.preventDefault();if(e.code==='Tab')actions.mode();else if(e.code==='F1')tune();else if(e.code==='F2')debug();else if(e.code==='Escape'){if(!$('tuning').hidden)tune();else actions.pause();}else if(e.code==='KeyR')actions.restart();else if(/^Digit[0-9]$/.test(e.code)){const n=(Number(e.code.slice(-1))+9)%10;actions.number(n);}
   });
+  let mentorId='',mentorStarted=0,mentorFrames=[],lastMentorDraw=0,mentorState=null;
+  const mentorPreview=$('mentorPreview'),mentorCanvas=mentorPreview.getContext('2d'),portrait=$('mentorPortrait'),portraitCtx=portrait.getContext('2d');
+  function mentorAvatar(ctx,canvas,now,clip='idle'){
+    ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.scale(1.05,1.05);
+    drawHamsterRig(ctx,{x:canvas.width/2/1.05,y:(canvas.height-5)/1.05,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,time:now/1000,clip});ctx.restore();
+  }
+  bind('mentorReplay',()=>{mentorId='';if(mentorState)updateMentor(mentorState);});
+  function updateMentor(s){
+    mentorState=s;
+    const now=performance.now(),dialog=$('tutorialDialog'),panel=$('ghostLesson');
+    const cue=s.status==='playing'&&!menus.some(id=>!$(id).hidden)?mentorCue(s,s.levelId==='tutorial-04'?farmStage(s.farm):null):null;
+    panel.hidden=!cue;panel.classList.toggle('wall-live',cue?.id==='wall-watch');panel.classList.toggle('farm-mentor',s.levelId==='tutorial-04');
+    if(!dialog.hidden&&now-lastMentorDraw>33){mentorAvatar(portraitCtx,portrait,now,'wave');lastMentorDraw=now;}
+    if(!cue){mentorId='';return;}
+    const level=actions.mentorLevel();
+    if(mentorId!==cue.id){mentorId=cue.id;mentorStarted=now;mentorFrames=buildMentorDemo(level,config,cue.id);lastMentorDraw=0;}
+    const elapsed=(now-mentorStarted)/1000,hasFrames=mentorFrames.length>0,hasSteps=cue.steps.length>0,wall=cue.id==='wall-watch';
+    const length=hasFrames?mentorFrames.length/60:hasSteps?cue.steps.length*1.2:0,watching=wall||length>0&&elapsed<length;
+    $('mentorMode').textContent=cue.id==='reveal'?'LOOK HERE':watching?'WATCH ME':'YOUR TURN';
+    $('ghostInstruction').textContent=wall?(wallDemoFrame(s.wallDemo,s.tutorial.demoTime)?.label||cue.speech):cue.speech;
+    const d=wall?wallDemoFrame(s.wallDemo,s.tutorial.demoTime):null;
+    $('ghostKeys').textContent=d?[d.keys.left?'A':'',d.keys.right?'D':'',d.keys.jump?'W':''].filter(Boolean).join(' + ')||'Release / land':cue.keys;
+    $('mentorReplay').hidden=wall||(!hasFrames&&!hasSteps);
+    $('mentorActions').hidden=!hasSteps;
+    if(hasSteps){const active=Math.min(cue.steps.length-1,Math.floor(elapsed/1.2));const key=cue.id+':'+active+':'+watching;if($('mentorActions').dataset.key!==key){$('mentorActions').dataset.key=key;$('mentorActions').replaceChildren(...cue.steps.map((label,i)=>{const span=document.createElement('span');span.textContent=label;span.classList.toggle('active',i===active&&watching);return span;}));}}
+    if(now-lastMentorDraw<33)return;lastMentorDraw=now;
+    if(!hasFrames){mentorAvatar(mentorCanvas,mentorPreview,now,watching?'wave':'idle');return;}
+    const frame=mentorFrames[Math.min(mentorFrames.length-1,Math.floor(elapsed*60))],p=frame.p,ctx=mentorCanvas,w=mentorPreview.width,h=mentorPreview.height,zoom=.63;
+    ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2-p.x*zoom,h*.77-p.y*zoom);ctx.scale(zoom,zoom);
+    const colors={wood:'#a8794d',grass:'#92b65d',ice:'#8ddaf2',spring:'#a987dc',honey:'#936249'};
+    for(const block of level.platforms){ctx.fillStyle=colors[block.kind]||'#a5ad8d';ctx.fillRect(block.x,block.y,block.w,block.h);ctx.fillStyle='#e2e8b4';ctx.fillRect(block.x,block.y,block.w,4);ctx.fillStyle='#ffffff30';const a=Math.max(block.x,Math.floor((p.x-w/zoom)/35)*35);for(let x=a;x<Math.min(block.x+block.w,p.x+w/zoom);x+=35)ctx.fillRect(x,block.y+7,3,12);}
+    for(const v of frame.vines){const endX=p.vineId===v.id?p.x:v.endX,endY=p.vineId===v.id?p.y-p.h*.75:v.endY;ctx.beginPath();ctx.moveTo(v.x,v.y);ctx.lineTo(endX,endY);ctx.strokeStyle='#699d50';ctx.lineWidth=4;ctx.stroke();}
+    if(cue.id==='pickup'&&!p.carrying&&level.acorn){ctx.fillStyle='#e6b15b';ctx.beginPath();ctx.ellipse(level.acorn.x,level.acorn.y,9,11,0,0,Math.PI*2);ctx.fill();}
+    if(cue.id==='return'&&level.hole){ctx.fillStyle='#54394b';ctx.beginPath();ctx.ellipse(level.hole.x,level.hole.floor-9,22,11,0,0,Math.PI*2);ctx.fill();}
+    for(const target of level.jumpTargets||[]){ctx.fillStyle='#ffdb74';ctx.beginPath();ctx.ellipse(target.x,target.y-3,20,4,0,0,Math.PI*2);ctx.fill();}
+    drawHamsterRig(ctx,p,config,null,{skin:DEVELOPER_CHARACTER_SKIN,time:Math.min(elapsed,length)});ctx.restore();
+    const held=[frame.keys.left?'A':'',frame.keys.right?'D':'',frame.keys.jump?'W':''].filter(Boolean).join(' + ');
+    if(watching&&held)$('ghostKeys').textContent=held;
+  }
   let lastStatus='',lastProfile=null;return {showToast,closeChat,closeMenus,chatOpen:chat.isOpen,menuOpen:()=>menus.some(id=>!$(id).hidden),update(s){if(s.profile!==lastProfile){lastProfile=s.profile;const a=adventureSummary(s.profile);$('explorerRank').textContent=`EXPLORER LV. ${a.rank} · ${s.profile.xp} XP`;$('explorerXP').style.width=(a.progress*100)+'%';}
     $('game').classList.toggle('practice',!!s.practice);const unlocked=!!s.farm&&onboardingDone(s.farm);$('gamemodesToggle').hidden=!unlocked;$('levelToggle').hidden=!unlocked;$('modalLevels').hidden=!unlocked;$('hamsterHint').textContent=s.practice?'A / D to move · W to jump':'Hold toward wall + Jump to climb';$('modalKicker').textContent=s.levelName;
     $('runInfo').textContent=`${s.falls} falls · ${s.flags} flags · ${s.assisted?'Assisted':s.ghostTime!==null&&actions.ghost()?'Ghost '+s.ghostTime.toFixed(1)+'s':'Target '+s.goalTarget+'s'}`;
@@ -607,109 +713,366 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
       const time=n=>Math.min(2,n+1e-8).toFixed(1);const count=t.jumps.filter(Boolean).length;
       for(const [id,label,done] of [['taskLeft','A · Walk left  '+time(t.left)+' / 2s',t.left>=2-1e-8],['taskRight','D · Walk right  '+time(t.right)+' / 2s',t.right>=2-1e-8],['taskJump','W · Jump at the markers  '+count+' / 2',count===2]]){const el=$(id);el.textContent=(done?'✓  ':'○  ')+label;el.classList.toggle('done',done);}
       dialog.hidden=!(s.status==='playing'&&(phase==='intro'||phase==='complete')&&!menus.some(id=>!$(id).hidden));
-      $('tutorialStep').textContent=phase==='complete'?'TUTORIAL 01 COMPLETE':'TUTORIAL 01';$('tutorialTitle').textContent=phase==='complete'?'You did it!':'Welcome to Animalia!';$('tutorialText').textContent=phase==='complete'?'You brought the golden acorn home! Next, discover vines and the different surfaces in the meadow.':'Learn to walk left and right, then jump at two glowing markers. Your first adventure awaits!';$('tutorialNext').textContent=phase==='complete'?'Next · Tutorial 02 →':'Next →';
-      const terrain=s.levelId==='tutorial-02',terrainIntro=phase==='terrain-intro',terrainComplete=phase==='terrain-complete';$('terrainGuide').hidden=!(terrain&&terrainIntro);$('terrainTasks').hidden=!(terrain&&phase==='terrain');if(terrain){const count=TERRAIN_TASKS.filter(q=>t.terrainDone[q.id]).length;$('timer').textContent='MEADOW DISCOVERY';$('runInfo').textContent=count+' / 6 discovered';$('questIcon').textContent='✿';$('quest').textContent=terrainComplete||phase==='free'?'Meadow mastered!':'Discover the meadow';$('questSub').textContent=terrainIntro?'Press Next to explore.':terrainComplete||phase==='free'?'You tried every material!':'Try the vine and every surface.';document.querySelector('.quest small').textContent='TASK';$('hamsterHint').textContent=s.player.vineId!=null?(s.player.vineReleaseReady?'A/D swing · W jump off':'Attached! Release W first · A/D swing'):'W jump to grab · A/D swing';if(phase==='terrain'&&s.player.vineId!=null)$('questSub').textContent='Hold A or D to swing. Press W again to jump off.';for(const q of TERRAIN_TASKS){const el=$('terrain-task-'+q.id),done=!!t.terrainDone[q.id];el.textContent=(done?'✓ ':'○ ')+q.label;el.classList.toggle('done',done);}dialog.hidden=!(s.status==='playing'&&(terrainIntro||terrainComplete)&&!menus.some(id=>!$(id).hidden));$('tutorialStep').textContent=terrainComplete?'TUTORIAL 02 COMPLETE':'TUTORIAL 02 · DISCOVERY';$('tutorialTitle').textContent=terrainComplete?'Meadow mastered!':'New task: Explore the meadow';$('tutorialText').textContent=terrainComplete?'You discovered all six meadow features! Next, learn to wall jump and reach the acorn summit.':'Try each feature below to complete your next adventure.';$('tutorialNext').textContent=terrainComplete?'Next · Tutorial 03 →':'Next · Explore →';}
- $('wallTasks').hidden=!(s.levelId==='tutorial-03'&&phase==='wall-quest');$('ghostLesson').hidden=!(s.levelId==='tutorial-03'&&phase==='wall-demo'&&s.status==='playing');if(s.levelId==='tutorial-03'){const demo=wallDemoFrame(s.wallDemo,t.demoTime);const complete=phase==='wall-complete',ready=phase==='wall-ready',intro=phase==='wall-intro';$('timer').textContent='WALL JUMP';$('runInfo').textContent=complete||phase==='free'?'Lesson complete!':phase==='wall-demo'?'Watch the ghost':t.wallJumps+' wall jumps';$('questIcon').textContent=s.player.carrying?'🏡':'🌰';$('quest').textContent=complete||phase==='free'?'Wall jump mastered!':s.player.carrying?'Return the acorn home':'Reach the acorn summit';$('questSub').textContent=phase==='wall-demo'?'Watch the ghost guide first.':s.player.carrying?'Drop back down the gap to your starting hole.':'Jump toward a wall, press W again, then steer to the opposite wall.';$('hamsterHint').textContent='A/D toward wall · W to kick away';document.querySelector('.quest small').textContent='TASK';for(const [id,label,done] of [['wallKick','Perform wall jumps · '+Math.min(2,t.wallJumps)+'/2',t.wallJumps>=2],['wallFood','Collect the acorn',s.player.carrying||complete||phase==='free'],['wallHome','Bring it back home',complete||phase==='free']]){const e=$(id);e.textContent=(done?'✓ ':'○ ')+label;e.classList.toggle('done',done);}$('ghostInstruction').textContent=demo?.label||'Watch the ghost climb';$('ghostKeys').textContent=demo?[(demo.keys.left?'A':''),(demo.keys.right?'D':''),(demo.keys.jump?'W':'')].filter(Boolean).join(' + ')||'Release / land':'W';dialog.hidden=!(s.status==='playing'&&(intro||ready||complete)&&!menus.some(id=>!$(id).hidden));$('tutorialStep').textContent=complete?'TUTORIAL 03 COMPLETE':'TUTORIAL 03 · WALL JUMP';$('tutorialTitle').textContent=complete?'Wall jump mastered!':ready?'Your turn!':'Learn to wall jump';$('tutorialText').textContent=complete?'You climbed the walls and brought the acorn back home. Next, discover the shop and grow your first carrots!':ready?'Hold A or D toward a wall. Press W to kick off, then steer to the opposite wall. Collect the acorn at the top and return to your hole.':'Watch a ghost hamster demonstrate how to climb the two walls and return the golden acorn to its home.';$('tutorialNext').textContent=complete?'Next · Tutorial 04 →':ready?'Start challenge →':'Watch ghost →';}
+      $('tutorialStep').textContent=phase==='complete'?'TUTORIAL 01 COMPLETE':'TUTORIAL 01';$('tutorialTitle').textContent=phase==='complete'?'You did it!':'Welcome to Animalia!';$('tutorialText').textContent=phase==='complete'?'You brought the golden acorn home! Next, discover vines and the different surfaces in the meadow.':'Hi, little explorer! I’m Dev Fox. I’ll show you each move first, then you can copy me. Ready?';$('tutorialNext').textContent=phase==='complete'?'Next · Tutorial 02 →':'Next →';
+      const terrain=s.levelId==='tutorial-02',terrainIntro=phase==='terrain-intro',terrainComplete=phase==='terrain-complete';$('terrainGuide').hidden=!(terrain&&terrainIntro);$('terrainTasks').hidden=!(terrain&&phase==='terrain');if(terrain){const count=TERRAIN_TASKS.filter(q=>t.terrainDone[q.id]).length;$('timer').textContent='MEADOW DISCOVERY';$('runInfo').textContent=count+' / 6 discovered';$('questIcon').textContent='✿';$('quest').textContent=terrainComplete||phase==='free'?'Meadow mastered!':'Discover the meadow';$('questSub').textContent=terrainIntro?'Press Next to explore.':terrainComplete||phase==='free'?'You tried every material!':'Try the vine and every surface.';document.querySelector('.quest small').textContent='TASK';$('hamsterHint').textContent=s.player.vineId!=null?(s.player.vineReleaseReady?'A/D swing · W jump off':'Attached! Release W first · A/D swing'):'W jump to grab · A/D swing';if(phase==='terrain'&&s.player.vineId!=null)$('questSub').textContent='Hold A or D to swing. Press W again to jump off.';for(const q of TERRAIN_TASKS){const el=$('terrain-task-'+q.id),done=!!t.terrainDone[q.id];el.textContent=(done?'✓ ':'○ ')+q.label;el.classList.toggle('done',done);}dialog.hidden=!(s.status==='playing'&&(terrainIntro||terrainComplete)&&!menus.some(id=>!$(id).hidden));$('tutorialStep').textContent=terrainComplete?'TUTORIAL 02 COMPLETE':'TUTORIAL 02 · DISCOVERY';$('tutorialTitle').textContent=terrainComplete?'Meadow mastered!':'New task: Explore the meadow';$('tutorialText').textContent=terrainComplete?'You discovered all six meadow features! Next, learn to wall jump and reach the acorn summit.':'Follow me! I’ll demonstrate the vine and each surface. Try them yourself after watching.';$('tutorialNext').textContent=terrainComplete?'Next · Tutorial 03 →':'Next · Explore →';}
+ $('wallTasks').hidden=!(s.levelId==='tutorial-03'&&phase==='wall-quest');$('ghostLesson').hidden=!(s.levelId==='tutorial-03'&&phase==='wall-demo'&&s.status==='playing');if(s.levelId==='tutorial-03'){const demo=wallDemoFrame(s.wallDemo,t.demoTime);const complete=phase==='wall-complete',ready=phase==='wall-ready',intro=phase==='wall-intro';$('timer').textContent='WALL JUMP';$('runInfo').textContent=complete||phase==='free'?'Lesson complete!':phase==='wall-demo'?'Watch the ghost':t.wallJumps+' wall jumps';$('questIcon').textContent=s.player.carrying?'🏡':'🌰';$('quest').textContent=complete||phase==='free'?'Wall jump mastered!':s.player.carrying?'Return the acorn home':'Reach the acorn summit';$('questSub').textContent=phase==='wall-demo'?'Watch the ghost guide first.':s.player.carrying?'Drop back down the gap to your starting hole.':'Jump toward a wall, press W again, then steer to the opposite wall.';$('hamsterHint').textContent='A/D toward wall · W to kick away';document.querySelector('.quest small').textContent='TASK';for(const [id,label,done] of [['wallKick','Perform wall jumps · '+Math.min(2,t.wallJumps)+'/2',t.wallJumps>=2],['wallFood','Collect the acorn',s.player.carrying||complete||phase==='free'],['wallHome','Bring it back home',complete||phase==='free']]){const e=$(id);e.textContent=(done?'✓ ':'○ ')+label;e.classList.toggle('done',done);}$('ghostInstruction').textContent=demo?.label||'Watch the ghost climb';$('ghostKeys').textContent=demo?[(demo.keys.left?'A':''),(demo.keys.right?'D':''),(demo.keys.jump?'W':'')].filter(Boolean).join(' + ')||'Release / land':'W';dialog.hidden=!(s.status==='playing'&&(intro||ready||complete)&&!menus.some(id=>!$(id).hidden));$('tutorialStep').textContent=complete?'TUTORIAL 03 COMPLETE':'TUTORIAL 03 · WALL JUMP';$('tutorialTitle').textContent=complete?'Wall jump mastered!':ready?'Your turn!':'Learn to wall jump';$('tutorialText').textContent=complete?'You climbed the walls and brought the acorn back home. Next, discover the shop and grow your first carrots!':ready?'Hold A or D toward a wall. Press W to kick off, then steer to the opposite wall. Collect the acorn at the top and return to your hole.':'Hi! I’m Dev Fox. Watch how I climb the walls and bring the golden acorn home. Then you can copy me!';$('tutorialNext').textContent=complete?'Next · Tutorial 04 →':ready?'Start challenge →':'Watch Dev Fox →';}
  if(s.levelId==='tutorial-04'){const f=s.farm,stage=farmStage(f);dialog.hidden=true;$('timer').textContent='LITTLE FARMER';$('runInfo').textContent=f.sold+' / 5 starter carrots sold';$('questIcon').textContent='🥕';$('quest').textContent=({'shop-guide':'Open the SHOP',buy:'Buy your free carrot seeds',plant:'Plant your carrot seeds',grow:'Grow and harvest carrots',sell:'Sell your carrots',done:'Little farmer complete!'})[stage];$('questSub').textContent=({'shop-guide':'Follow the arrow to the Shop button.',buy:'Buy one at a time · '+f.starterBought+'/5',plant:'Click soil → select carrot seed → Equip → Plant · '+Math.min(f.planted,5)+'/5',grow:'Use Free skip on starter crops, or wait 5 minutes · '+Math.min(f.harvested,5)+'/5 harvested',sell:'Open Garden and sell one carrot at a time.',done:'Free farming · visit Home through Gamemodes.'})[stage];$('hamsterHint').textContent='Garden plots · click to plant or harvest';document.querySelector('.quest small').textContent='TASK';}
  if(s.levelId==='home'){dialog.hidden=true;$('timer').textContent='MY MEADOW';$('runInfo').textContent='Your own little world';$('questIcon').textContent='🏡';$('quest').textContent='Welcome home';$('questSub').textContent='Decorate your meadow, relax, or choose a game mode.';$('hamsterHint').textContent='A/D move · W jump · / chat';document.querySelector('.quest small').textContent='HOME';}
  let progress=null;if(phase==='controls')progress=[Math.min(2,t.left)+Math.min(2,t.right)+t.jumps.filter(Boolean).length,6,'Movement practice'];else if(phase==='terrain')progress=[Object.values(t.terrainDone).filter(Boolean).length,6,'Discoveries'];else if(phase==='wall-quest')progress=[Math.min(2,t.wallJumps)+(s.player.carrying?1:0),4,'Wall challenge'];else if(s.levelId==='tutorial-04'){const f=s.farm,stage=farmStage(f);progress=stage==='buy'?[f.starterBought,5,'Seeds purchased']:stage==='plant'?[f.planted,5,'Seeds planted']:stage==='grow'?[f.harvested,5,'Harvested']:[Math.min(f.sold,5),5,'Carrots sold'];} $('taskProgress').hidden=!progress;if(progress){$('taskProgressFill').style.width=Math.min(100,progress[0]/progress[1]*100)+'%';$('taskProgressText').textContent=Math.floor(progress[0])+' / '+progress[1]+' '+progress[2];}
- $('revealCaption').hidden=phase!=='reveal'||s.status!=='playing';$('revealCaption').textContent=t.revealTime<.7?'Great work!':t.revealTime<1.65?'A golden acorn appeared!':t.revealTime<2.6?'Where will you take it?':t.revealTime<3.55?'Your hamster hole!':'Collect the acorn and bring it home.';
-    }if(s.status!==lastStatus){lastStatus=s.status;$('nextTrail').hidden=s.status!=='won';$('roundRecap').hidden=s.status!=='won';if(s.status==='won'&&s.award){$('awardStars').textContent='★'.repeat(s.award.medals)+'☆'.repeat(3-s.award.medals);$('awardStats').textContent=`+${s.award.xp} XP · ${s.falls} falls · ${s.finish.toFixed(2)}s`;$('awardHint').textContent=s.assisted?'Clear earned · use no magic or mid-run tuning for bonus medals':`Speed medal ≤ ${s.award.target}s · Clean medal: zero falls`;}$('overlay').hidden=s.status==='playing';const data={paused:['☾','Paused','The forest can wait.','Resume'],won:['🏆','You Win!',s.newRecord?'New record! '+s.finish.toFixed(2)+' seconds.':'Completed in '+s.finish.toFixed(2)+' seconds.','Play again'],lost:['⌛','Time’s Up!','Another adventure awaits.','Try again']}[s.status];if(data){$('modalMark').textContent=data[0];$('modalTitle').textContent=data[1];$('modalText').textContent=data[2];$('modalPrimary').textContent=data[3];}}},debugVisible:()=>$('debug').hidden===false,debugText:t=>$('debug').textContent=t};}
+ $('revealCaption').hidden=true;$('revealCaption').textContent=t.revealTime<.7?'Great work!':t.revealTime<1.65?'A golden acorn appeared!':t.revealTime<2.6?'Where will you take it?':t.revealTime<3.55?'Your hamster hole!':'Collect the acorn and bring it home.';
+    }else{$('tutorialDialog').hidden=true;}updateMentor(s);if(s.status!==lastStatus){lastStatus=s.status;$('nextTrail').hidden=s.status!=='won';$('roundRecap').hidden=s.status!=='won';if(s.status==='won'&&s.award){$('awardStars').textContent='★'.repeat(s.award.medals)+'☆'.repeat(3-s.award.medals);$('awardStats').textContent=`+${s.award.xp} XP · ${s.falls} falls · ${s.finish.toFixed(2)}s`;$('awardHint').textContent=s.assisted?'Clear earned · use no magic or mid-run tuning for bonus medals':`Speed medal ≤ ${s.award.target}s · Clean medal: zero falls`;}$('overlay').hidden=s.status==='playing';const data={paused:['☾','Paused','The forest can wait.','Resume'],won:['🏆','You Win!',s.newRecord?'New record! '+s.finish.toFixed(2)+' seconds.':'Completed in '+s.finish.toFixed(2)+' seconds.','Play again'],lost:['⌛','Time’s Up!','Another adventure awaits.','Try again']}[s.status];if(data){$('modalMark').textContent=data[0];$('modalTitle').textContent=data[1];$('modalText').textContent=data[2];$('modalPrimary').textContent=data[3];}}},debugVisible:()=>$('debug').hidden===false,debugText:t=>$('debug').textContent=t};}
 
-// ===== sprites.js =====
-// Presentation only. Never mutates the player, hitbox, input or fixed-step clock.
-// The original 96px artwork is retained; the smooth atlas has four samples per pose.
-const CELL=96, SUB=4, SCALE=.72, TAU_SPRITE=Math.PI*2;
-const clip=(row,poses,loop)=>Object.freeze({row,poses,count:poses*SUB,loop});
-const HAMSTER_CLIPS=Object.freeze({idle:clip(0,8,true),run:clip(1,8,true),jump:clip(2,7,false),land:clip(3,4,false),roll:clip(4,3,true),carry:clip(5,8,true)});
-const unit=v=>Math.min(1,Math.max(0,v));
-const mix=(a,b,t)=>a+(b-a)*t;
-const mod=(v,n)=>((v%n)+n)%n;
-const damp=(a,b,dt,k)=>mix(a,b,1-Math.exp(-k*dt));
-const smooth=v=>{v=unit(v);return v*v*(3-2*v);};
-function loadHamsterSprites(){const image=new Image();image.src=globalThis.ANIMALIA_SPRITES||'./assets/hamster-smooth.png';return image;}
-// Pure pose selection. phase is an independent locomotion cycle, optional for tools/tests.
-function hamsterPose(p,t,c,phase=mod((p.walk||0)/5,1),landAge=null){
-  const speed=Math.abs(p.vx||0), motion=unit(speed/Math.max(1,c.maxSpeed));
-  const moving=p.onGround&&speed>15, breath=Math.sin(t*TAU_SPRITE/2.65);
-  let name,index,bob=0,sx=1,sy=1,lean=0;
-  const landing=landAge===null?p.squash>.045:landAge<.145;
-  if(p.rolling){name='roll';index=mod((p.rotation||0)*2,3);}
-  else if(p.wallSliding){name=p.carrying?'carry':'jump';index=p.carrying?1:4.2;sx=.96;sy=1.045;lean=(p.wallSide||0)*.08;}
-  else if(!p.onGround){
-    const v=p.vy||0, rise=unit(1+v/Math.max(1,c.jumpVelocity)), fall=unit(v/Math.max(1,c.maxFallSpeed));
-    name=p.carrying?'carry':'jump';index=p.carrying?(v<0?mix(1,2.5,rise):mix(2.5,5,fall)):(v<0?mix(.5,3,smooth(rise)):mix(3,6,smooth(fall)));
-    const stretch=v<0?unit(-v/c.jumpVelocity):unit(v/c.maxFallSpeed)*.55;
-    sx-=stretch*.06;sy+=stretch*.11;lean=motion*.065*(p.vx<0?-1:1);
-    if(p.vineId){index=p.carrying?2:3;lean=0;}
-  }else if(landing&&!p.carrying){name='land';index=landAge===null?unit(1-p.squash/.32)*3:smooth(landAge/.145)*3;}
-  else if(moving){name=p.carrying?'carry':'run';index=mod(phase,1)*8;const stride=Math.sin(phase*TAU_SPRITE*2);bob=(.5-.5*Math.cos(phase*TAU_SPRITE*2))*1.1*motion;sx+=stride*.023*motion;sy-=stride*.025*motion;lean=motion*.07*(p.vx<0?-1:1);}
-  else{name=p.carrying?'carry':'idle';index=mod(t/2.65,1)*8;sx-=breath*.022;sy+=breath*.038;}
-  const squash=Math.max(-.32,Math.min(.38,p.squash||0));
-  sx*=1+squash*.50;sy*=1-squash*.50;
-  const spec=HAMSTER_CLIPS[name], raw=index*SUB;
-  const sample=spec.loop?mod(Math.round(raw),spec.count):Math.min(spec.count-1,Math.max(0,Math.round(raw)));
-  return {clip:name,index:sample,bob,sx,sy,lean,facing:p.facing===-1?-1:1,rotation:p.rolling?(p.rotation||0):0,wallOffset:p.wallSliding?-(p.wallSide||0)*5:0,carryRoll:!!(p.rolling&&p.carrying)};
+// ===== hamster.js =====
+// All poses use local world units with (0, 0) at the center of the feet.
+// Art and animation never write to the simulation's player object.
+const cycle = Math.PI * 2;
+const clamp01 = value => Math.max(0, Math.min(1, value));
+const lerp = (from, to, weight) => from + (to - from) * weight;
+const outline = '#633b39';
+const defaults = Object.freeze({fur: '#e9a254', cream: '#ffdfab', eyes: '#352934', eyeStyle: 'round'});
+const faceEmotes = {happy: 'happy', sad: 'sad', laughing: 'happy', crying: 'sad', wow: 'surprised', cheer: 'happy', sleeping: 'closed', love: 'happy', angry: 'angry', shock: 'surprised'};
+const gestureEmotes = {happy: 'wave', laughing: 'dance', sad: 'sit', crying: 'cry', cheer: 'celebrate', sleeping: 'sleep'};
+const neutral = Object.freeze({height: 1, width: 1, lift: 0, lean: 0, head: 0, left: 0, right: 0, step: 0, stride: 0});
+const stridePose = (phase, intensity) => {
+  const swing = Math.sin(phase);
+  return {stride: swing * 5 * intensity, step: Math.cos(phase) * 4 * intensity,
+    lift: Math.abs(swing) * 1.2 * intensity, lean: .08 * intensity,
+    left: swing * .28 * intensity, right: -swing * .36 * intensity};
+};
+const tuckedRoll = Object.freeze({left: .45, right: .45});
+const carryingArms = Object.freeze({left: -.7, right: -1.2});
+const clips = {
+  idle: {period: 2.65, pose: phase => ({height: 1 + Math.sin(phase) * .035, width: 1 - Math.sin(phase) * .018})},
+  walk: {period: .64, pose: phase => stridePose(phase, .61)},
+  run: {period: .34, pose: phase => stridePose(phase, 1)},
+  jump: {period: .32, once: true, pose: (_, progress) => ({height: 1.13 - progress * .10, stride: -4, step: 4, left: -.6, right: -.8})},
+  fall: {period: .63, pose: phase => ({lean: .06, head: -.06, height: 1.05, left: -.9 + .1 * Math.sin(phase), right: -1.3, step: -3, stride: 2})},
+  land: {period: .16, once: true, pose: (_, progress) => ({height: 1 - .24 * (1-progress), width: 1 + .13 * (1-progress), left: .45 * (1-progress)})},
+  sit: {period: 2.4, pose: phase => ({height: .75 + .016 * Math.sin(phase), width: 1.1, stride: 2, head: -.10, right: .35})},
+  sleep: {period: 2.1, face: 'closed', pose: phase => ({height: .58 + .035 * Math.sin(phase), width: 1.12, head: .25, lean: -.12, right: .5})},
+  dance: {period: .72, face: 'happy', pose: phase => ({lean: Math.sin(phase)*.18, head: -.12*Math.sin(phase), lift: Math.abs(Math.sin(phase))*3, step: 3*Math.cos(phase), left: -1+Math.sin(phase), right: -1-Math.sin(phase)})},
+  wallSlide: {period: .54, pose: phase => ({height: 1.08, lean: .08, stride: 3, step: 2, left: -.4, right: -2.1+.1*Math.sin(phase)})},
+  wallJump: {period: .23, once: true, pose: (_, progress) => ({height: 1.15-.08*progress, lean: .25, head: -.16, stride: -8, step: 5, left: -.55, right: -1.85})},
+  celebrate: {period: .65, face: 'happy', pose: phase => ({lift: 5*Math.max(0, Math.sin(phase)), height: 1+.07*Math.sin(phase), left: -2.45, right: -2.55, step: 2})},
+  cry: {period: .57, face: 'sad', pose: phase => ({height: .85+.04*Math.sin(phase), width: 1.07, head: .10, left: -.55, right: -1})},
+  wave: {period: .51, face: 'happy', pose: phase => ({right: -1.65+.5*Math.sin(phase), head: -.08, height: 1+.02*Math.sin(phase)})},
+  roll: {period: .38, face: 'closed', pose: () => tuckedRoll},
+  vine: {period: .46, pose: phase => ({stride: 3, step: Math.sin(phase)*3})},
+};
+const HAMSTER_ANIMATIONS = Object.freeze(Object.keys(clips));
+
+function createHamsterRig() {
+  return {pose: {...neutral}, clip: null, age: 0, gait: 0, ground: null, landTime: 0, time: 0};
 }
-// One animator per visible character. Rendering state is not part of gameplay state.
-function createHamsterAnimator(){return {phase:0,time:0,landAge:Infinity,ground:null,pose:null,from:null,blend:1,turn:1,turnFrom:1,turnTo:1,turnAge:.09,lastX:null,lastY:null,lastVy:0,buffer:null};}
-function resetHamsterAnimator(a){Object.assign(a,createHamsterAnimator(),{buffer:a.buffer});}
-function advanceHamsterAnimation(a,p,c,dt){
-  dt=Math.max(0,Math.min(.1,dt||0));
-  // Teleports and checkpoint respawns must never blend across the map.
-  if(a.lastX!==null&&Math.hypot(p.x-a.lastX,p.y-a.lastY)>100)resetHamsterAnimator(a);
-  a.lastX=p.x;a.lastY=p.y;
-  a.time+=dt;
-  if(a.ground===false&&p.onGround&&(p.squash>.025||p.vy>100||a.lastVy>100))a.landAge=0;
-  else a.landAge+=dt;
-  if(!p.onGround)a.landAge=Infinity;
-  a.ground=!!p.onGround;a.lastVy=p.vy||0;
-  if(p.onGround&&Math.abs(p.vx)>15)a.phase=mod(a.phase+dt*Math.min(4.2,Math.abs(p.vx)/135),1);
-  const target=hamsterPose(p,a.time,c,a.phase,a.landAge);
-  if(!a.pose){a.pose=target;a.turn=a.turnFrom=a.turnTo=target.facing;return a.pose;}
-  if(target.facing!==a.turnTo){a.turnFrom=a.turn;a.turnTo=target.facing;a.turnAge=0;}
-  a.turnAge=Math.min(.09,a.turnAge+dt);
-  const turnT=a.turnAge/.09;
-  a.turn=turnT<.5?a.turnFrom:a.turnTo;
-  if(target.clip!==a.pose.clip){a.from={...a.pose};a.blend=0;}
-  a.blend=Math.min(1,a.blend+dt/((target.clip==='roll'||a.from?.clip==='roll') ? .065 : .095));
-  const old=a.pose;
-  // Smooth transforms at actual render cadence, with a short squash on reversals.
-  a.pose={...target,facing:a.turn,sx:damp(old.sx,target.sx,dt,26),sy:damp(old.sy,target.sy,dt,26),bob:damp(old.bob,target.bob,dt,28),lean:damp(old.lean,target.lean,dt,22),wallOffset:damp(old.wallOffset,target.wallOffset,dt,24)};
-  if(a.blend>=1)a.from=null;
-  return a.pose;
+
+function physicsClip(player, speed, rig, config, dt) {
+  if (rig) {
+    if (rig.ground === false && player.onGround) rig.landTime = clips.land.period;
+    else rig.landTime = Math.max(0, rig.landTime - dt);
+    rig.ground = player.onGround;
+  }
+  if (player.rolling) return 'roll';
+  if (player.vineId) return 'vine';
+  if (player.wallSliding) return 'wallSlide';
+  if (!player.onGround) {
+    if (player.vy < 0 && player.wallLock > 0 && !player.vineDetached) return 'wallJump';
+    return player.vy < 0 ? 'jump' : 'fall';
+  }
+  if (rig ? rig.landTime > 0 : player.squash > .045) return 'land';
+  if (speed > 15) {
+    const threshold = config.maxSpeed * (rig?.clip === 'run' ? .57 : .65);
+    return speed >= threshold ? 'run' : 'walk';
+  }
+  return 'idle';
 }
-function paintPose(ctx,img,a,turnScale=1){
-  const spec=HAMSTER_CLIPS[a.clip];
-  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  if(a.clip==='roll'){
-    ctx.translate(0,-22);ctx.rotate(a.rotation);ctx.scale(a.sx,a.sy);
-    ctx.drawImage(img,a.index*CELL,spec.row*CELL,CELL,CELL,-48*SCALE,-52*SCALE,CELL*SCALE,CELL*SCALE);
-    if(a.carryRoll){ctx.fillStyle='#ffdbaf';ctx.beginPath();ctx.ellipse(12,8,6,5,0,0,TAU_SPRITE);ctx.fill();}
-  }else{
-    ctx.translate(a.wallOffset,-a.bob);ctx.rotate(a.lean);ctx.scale(a.facing*a.sx*turnScale,a.sy);
-    ctx.drawImage(img,a.index*CELL,spec.row*CELL,CELL,CELL,-48*SCALE,-84*SCALE,CELL*SCALE,CELL*SCALE);
+
+function resolvePose(player, config, rig, options) {
+  const {time = 0, dt = 0, clip, emote} = options;
+  const delta = Math.min(Math.max(0, dt), .1);
+  const speed = Math.abs(player.vx || 0);
+  let name = clip || physicsClip(player, speed, rig, config, delta);
+  if (name === 'idle' && gestureEmotes[emote] && !player.carrying) name = gestureEmotes[emote];
+  const spec = clips[name];
+  let age = time;
+  if (rig) {
+    rig.time += delta;
+    rig.age = rig.clip === name ? rig.age + delta : 0;
+    rig.gait = (rig.gait + delta * Math.max(1, Math.min(4.2, speed/128 || 1))) % 1;
+    age = name === 'idle' ? rig.time : rig.age;
+  } else if (!clip && spec.once) {
+    // Replay samples have no animator. Their vertical speed or squash supplies progress.
+    if (name === 'land') age = spec.period * (1 - clamp01((player.squash || 0) / .38));
+    else {
+      const launchSpeed = name === 'wallJump' ? config.wallJumpVelocity : config.jumpVelocity;
+      age = spec.period * (1 - clamp01(-player.vy / launchSpeed));
+    }
+  }
+  const progress = spec.once ? clamp01(age / spec.period) : age / spec.period % 1;
+  const moving = name === 'walk' || name === 'run';
+  const gait = moving && rig && !clip ? rig.gait : moving && !clip && player.walk !== undefined ? player.walk / 5 % 1 : progress;
+  const target = {...neutral, ...spec.pose(gait * cycle, progress)};
+  if (player.carrying) Object.assign(target, carryingArms);
+  if (rig) {
+    const weight = rig.clip === null ? 1 : 1 - Math.exp(-delta * 37);
+    for (const key of Object.keys(neutral)) rig.pose[key] = lerp(rig.pose[key], target[key], weight);
+    rig.clip = name;
+  }
+  return {name, pose: rig?.pose || target, face: options.skin?.expression || spec.face || faceEmotes[emote] || (name === 'idle' && age % 4.4 > 4.27 ? 'closed' : null), age};
+}
+
+function oval(ctx, x, y, w, h, fill, line = null, rotation = 0) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, w, h, rotation, 0, cycle);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (line) {
+    ctx.strokeStyle = line;
+    ctx.stroke();
+  }
+}
+function shape(ctx, path, fill, stroke = null) {
+  ctx.fillStyle = fill;
+  ctx.fill(path);
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.stroke(path);
+  }
+}
+let art;
+function hamsterArt() {
+  return art ??= {
+    body: new Path2D('M-15 -8 C-20 -13 -17 -28 -10 -32 Q0 -38 11 -32 C18 -29 20 -16 15 -8 Q11 -3 0 -3 Q-9 -3 -15 -8 Z'),
+    head: new Path2D('M-17 -2 C-20 -11 -13 -18 -5 -19 Q4 -21 11 -17 C17 -14 20 -8 18 -3 Q22 1 17 5 Q12 10 3 9 Q-3 12 -9 8 Q-19 8 -19 2 Z'),
+    bodyShade: new Path2D('M-15 -9 Q-19 -15 -14 -26 Q-15 -12 -4 -6 Q-12 -5 -15 -9 Z'),
+    cheekShade: new Path2D('M-17 -9 Q-19 -2 -16 3 Q-12 7 -6 8 Q-11 8 -14 7 Q-20 6 -18 0 Z'),
+    forelock: new Path2D('M-4 -18 Q-1 -21 -1 -23 Q4 -22 6 -18 Q3 -17 0 -17 Z'),
+    muzzle: new Path2D('M-15 1 Q-14 -4 -8 -4 Q-5 -5 -1 -2 Q4 -3 7 -5 Q15 -6 17 0 Q19 7 9 8 Q3 8 0 9 Q-5 8 -9 7 Q-15 7 -15 1 Z'),
+    brow: new Path2D('M-11 -11 Q-8 -13 -6 -12 M3 -13 Q7 -15 10 -13'),
+    nose: new Path2D('M2 -3 Q4 -5 8 -4 Q11 -3 9 -1 Q7 2 5 0 Z'),
+    shirt: new Path2D('M-15 -21 Q0 -13 15 -21 L17 -10 Q14 -4 0 -4 Q-13 -4 -17 -10 Z'),
+    dress: new Path2D('M-14 -22 Q0 -14 14 -22 L19 -6 Q0 1 -19 -6 Z'),
+    foxTail: new Path2D('M-12 -12 Q-27 -9 -25 -23 Q-25 -29 -20 -32 Q-20 -23 -12 -23 Q-5 -21 -7 -15 Z'),
+    foxTailTip: new Path2D('M-25 -23 Q-25 -29 -20 -32 Q-20 -26 -17 -24 L-22 -19 Z'),
+    foxEarL: new Path2D('M-17 -6 L-19 -24 Q-19 -26 -16 -24 L-4 -13 Z'),
+    foxEarR: new Path2D('M4 -13 L15 -25 Q17 -27 18 -24 L16 -6 Z'),
+    foxInnerL: new Path2D('M-15 -12 L-16 -21 L-8 -13 Z'),
+    foxInnerR: new Path2D('M8 -13 L15 -21 L14 -11 Z'),
+    foxHead: new Path2D('M-16 -10 Q-10 -18 1 -17 Q12 -18 16 -8 L18 -2 L15 3 L20 4 L10 9 Q2 11 -7 7 L-17 4 L-14 1 L-19 -2 Z'),
+    foxMask: new Path2D('M-17 1 Q-13 -7 -6 -4 L2 1 Q8 -5 16 -1 L20 4 L10 9 Q2 11 -7 7 L-17 4 Z'),
+    foxFringe: new Path2D('M-5 -17 L-1 -21 L4 -17 L8 -18 L6 -13 L0 -15 Z'),
+    foxNose: new Path2D('M6 -1 Q10 -3 13 0 Q12 3 9 2 Z'),
+    developerCape: new Path2D('M-13 -27 Q-22 -21 -18 -5 Q-11 -1 0 -5 Q11 -1 18 -5 Q21 -21 12 -27 Q0 -19 -13 -27 Z'),
+    developerMantle: new Path2D('M-15 -25 Q0 -16 15 -25 L17 -17 Q0 -10 -17 -17 Z'),
+    cap: new Path2D('M-12 -18 Q-11 -30 2 -30 Q12 -30 13 -18 Z'),
+    developerCrown: new Path2D('M-12 -18 L-14 -29 L-6 -24 L0 -33 L7 -24 L14 -30 L12 -18 Z'),
+    developerStar: new Path2D('M0 -5 L1.7 -1.8 L5 -1.5 L2.5 .9 L3.2 4.5 L0 2.8 L-3.2 4.5 L-2.5 .9 L-5 -1.5 L-1.7 -1.8 Z'),
+    tear: new Path2D('M0 -3 Q5 3 0 4 Q-5 3 0 -3 Z'),
+  };
+}
+function eye(ctx, x, y, size, color, face, narrow) {
+  if (face === 'closed' || face === 'happy') {
+    ctx.beginPath();
+    ctx.moveTo(x-size, y);
+    ctx.quadraticCurveTo(x, y+(face === 'happy' ? -4 : 3), x+size, y);
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    return;
+  }
+  if (face === 'angry') {
+    ctx.beginPath();
+    ctx.moveTo(x-size-1,y-5);
+    ctx.lineTo(x+size+1,y-3);
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+  }
+  oval(ctx,x,y,narrow ? size*.78 : size,face === 'surprised' ? 5.1 : 4.3,color);
+  oval(ctx,x-.85,y-1.35,1.15,1.28,'#fff7e5');
+  oval(ctx,x+.75,y+1.5,.52,.55,'#ffd8ae');
+}
+
+function paw(ctx, x, y, angle, fur, cream) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  oval(ctx,0,4,3.6,5.5,fur,outline);
+  oval(ctx,.15,6.4,2.15,2.5,cream);
+  ctx.restore();
+}
+
+function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
+  const {pose, name, face, age} = resolvePose(player, config, rig, options);
+  const skin = {...defaults, ...options.skin};
+  const {fur, cream} = skin;
+  const isFox = skin.variant === 'dev-fox';
+  const paths = hamsterArt();
+  const waving = name === 'wave';
+  const gripping = name === 'vine';
+  const facing = player.wallSliding ? player.wallSide || player.facing : player.facing;
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  if (player.onGround) {
+    oval(ctx,0,-.6,18.5,2.6,'#3b293730');
+  }
+  ctx.scale(facing === -1 ? -1 : 1,1);
+  if (name === 'roll') {
+    // Fit the complete outfit around a fixed roll pivot, independent of the preceding pose.
+    ctx.translate(0,-20.5);
+    ctx.rotate((player.rotation ?? age * cycle / clips.roll.period) * (facing === -1 ? -1 : 1));
+    ctx.scale(isFox ? .57 : .70,isFox ? .49 : .56);
+    ctx.translate(0,29);
+  } else {
+    ctx.translate(name === 'wallSlide' ? -3 : 0,-pose.lift);
+    ctx.rotate(pose.lean);
+    ctx.scale(pose.width,pose.height);
+  }
+  ctx.lineWidth = 1.55;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (isFox) {
+    ctx.save();
+    ctx.translate(-10,-16);
+    ctx.rotate(name === 'roll' ? 0 : Math.sin(age*5)*.10);
+    ctx.translate(10,16);
+    shape(ctx,paths.foxTail,fur,outline);
+    shape(ctx,paths.foxTailTip,'#5bd9ee',outline);
+    ctx.restore();
+  } else oval(ctx,-15,-13,5.1,4.3,fur,outline,-.35);
+  const stride = name === 'roll' ? 0 : pose.stride;
+  const step = name === 'roll' ? 0 : pose.step;
+  oval(ctx,-9+stride,-3.5-Math.max(0,step),5.9,2.8,cream,outline,.05);
+  oval(ctx,9-stride,-3.5-Math.max(0,-step),6.1,2.8,cream,outline,-.08);
+  if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerCape,skin.clothing.color,outline);
+  shape(ctx,paths.body,fur,outline);
+  shape(ctx,paths.bodyShade,'#6b333021');
+  oval(ctx,2,-13,10,8.4,cream);
+  if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerMantle,skin.clothing.accent,outline);
+  else if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
+  if (player.carrying) {
+    oval(ctx,5,-16,6,7,'#c57a46',outline,-.22);
+    oval(ctx,4,-20,6.6,3.3,'#a06640',outline,-.22);
+    oval(ctx,3.6,-17,1.6,2.5,'#f2bf77',null,-.22);
+  }
+  if (!gripping) {
+    const arms = name === 'roll' ? (player.carrying ? carryingArms : tuckedRoll) : pose;
+    paw(ctx,-12,-16,-arms.left,fur,cream);
+    if (!waving) paw(ctx,12,-17,arms.right,fur,cream);
+  }
+  if (skin.accessory) {
+    if (skin.accessory.id === 'developer-sigil') {
+      ctx.save();ctx.translate(3,-17);
+      if (isFox) {
+        oval(ctx,0,0,3.9,3.9,'#eac76e',outline);
+        oval(ctx,0,0,2.2,2.2,skin.accessory.color,outline);
+      } else shape(ctx,paths.developerStar,skin.accessory.color,outline);
+      ctx.restore();
+    } else {
+      oval(ctx,3,-17,3,3,skin.accessory.color,outline);
+      oval(ctx,2.4,-17.7,.85,.85,'#fff4dc');
+    }
+  }
+
+  ctx.save();
+  ctx.translate(0,-28);
+  if (name !== 'roll') ctx.rotate(pose.head);
+  if (isFox) {
+    shape(ctx,paths.foxEarL,fur,outline);
+    shape(ctx,paths.foxEarR,fur,outline);
+    shape(ctx,paths.foxInnerL,'#5bd9ee',outline);
+    shape(ctx,paths.foxInnerR,'#5bd9ee',outline);
+    shape(ctx,paths.foxHead,fur,outline);
+    shape(ctx,paths.foxMask,cream);
+    shape(ctx,paths.foxFringe,'#5bd9ee',outline);
+  } else {
+    oval(ctx,-12,-14,6.25,6.6,fur,outline,-.24);
+    oval(ctx,-12,-14,3.6,4,'#eb997e',null,-.24);
+    oval(ctx,10,-16,6.35,6.15,fur,outline,.17);
+    oval(ctx,10,-16,3.65,3.65,'#eb997e',null,.17);
+    shape(ctx,paths.head,fur,outline);
+    shape(ctx,paths.forelock,fur,outline);
+    shape(ctx,paths.cheekShade,'#6b333021');
+    oval(ctx,-7,-15,6.2,1.5,'#fff0bd80',null,-.17);
+    shape(ctx,paths.muzzle,cream);
+  }
+  oval(ctx,-10,1,3.7,1.65,'#ec987d');
+  oval(ctx,14,0,2.7,1.4,'#ec987d');
+  shape(ctx,paths.brow,fur,'#70443c80');
+  eye(ctx,-7,-5,3.55,skin.eyes,face,skin.eyeStyle === 'narrow');
+  eye(ctx,8,-6,3.9,skin.eyes,face,skin.eyeStyle === 'narrow');
+  shape(ctx,isFox ? paths.foxNose : paths.nose,isFox ? '#28364e' : '#86494b');
+  ctx.beginPath();
+  ctx.moveTo(6,0);
+  ctx.lineTo(6,2.1);
+  ctx.quadraticCurveTo(3.3,face === 'sad' ? .5 : 5.6,2,2.7);
+  ctx.moveTo(6,2.1);
+  ctx.quadraticCurveTo(8.8,face === 'sad' ? .5 : 5,10.1,2);
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.05;
+  ctx.stroke();
+  if (face === 'surprised') oval(ctx,6,4,1.9,2.4,outline);
+  if (skin.hat) {
+    if (isFox && skin.hat.id === 'developer-goggles') {
+      // Forehead goggles leave the eyes and expressions visible.
+      oval(ctx,-7,-13,5.2,3.7,skin.hat.color,outline);
+      oval(ctx,5,-13,5.2,3.7,skin.hat.color,outline);
+      oval(ctx,-7,-13,3.6,2.3,'#365879',outline);
+      oval(ctx,5,-13,3.6,2.3,'#365879',outline);
+      oval(ctx,-8,-14,1.4,.7,skin.hat.accent);
+      oval(ctx,4,-14,1.4,.7,skin.hat.accent);
+      ctx.beginPath();ctx.moveTo(-2,-13);ctx.lineTo(0,-13);
+      ctx.strokeStyle=skin.hat.color;ctx.stroke();
+    } else if (skin.hat.id === 'developer-crown') {
+      shape(ctx,paths.developerCrown,skin.hat.color,outline);
+      oval(ctx,0,-19,12.5,2,skin.hat.accent,outline);
+    } else {
+      shape(ctx,paths.cap,skin.hat.color,outline);
+      oval(ctx,1,-18,14.3,2.2,skin.hat.color,outline);
+    }
+  }
+  if (name === 'cry') {
+    ctx.save();
+    ctx.translate(-8,2+age*16%7);
+    shape(ctx,paths.tear,'#60c6ed');
+    ctx.translate(17,2);
+    shape(ctx,paths.tear,'#80d8f5');
+    ctx.restore();
+  }
+  ctx.restore();
+  if (waving) paw(ctx,14,-22,pose.right,fur,cream);
+  if (gripping) {
+    // Foreground paws reach the vine endpoint at about 32 world units above the feet.
+    paw(ctx,-7,-24,-2.7,fur,cream);
+    paw(ctx,7,-24,2.7,fur,cream);
   }
   ctx.restore();
 }
-function drawHamsterSprite(ctx,p,t,c,img,animator=null,dt=1/60){
-  if(!img.complete||!img.naturalWidth)return false;
-  const a=animator?advanceHamsterAnimation(animator,p,c,dt):hamsterPose(p,t,c);
-  const turnScale=animator?1-.18*Math.sin(Math.PI*animator.turnAge/.09):1;
-  ctx.save();ctx.translate(p.x,p.y);
-  if(p.onGround){ctx.save();ctx.globalAlpha=.19;ctx.fillStyle='#3b2937';ctx.beginPath();ctx.ellipse(0,-1,20,3.8,0,0,TAU_SPRITE);ctx.fill();ctx.restore();}
-  if(animator?.from&&animator.blend<1){
-    // Blend in a tiny transparent scratch canvas. Additive premultiplied weights
-    // avoid darkening/opacity holes; never use additive blending on the actual world.
-    if(!animator.buffer){animator.buffer=document.createElement('canvas');animator.buffer.width=animator.buffer.height=192;}
-    const b=animator.buffer.getContext('2d');b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,192,192);b.save();b.scale(2,2);b.translate(48,78);
-    const w=smooth(animator.blend);b.globalAlpha=1-w;paintPose(b,img,{...animator.from,facing:a.facing},turnScale);b.globalCompositeOperation='lighter';b.globalAlpha=w;paintPose(b,img,a,turnScale);b.restore();
-    ctx.drawImage(animator.buffer,-48,-78,96,96);
-  }else paintPose(ctx,img,a,turnScale);
-  ctx.restore();return true;
+
+// ===== local-character.js =====
+// Local presentation only. This module must never be used to build player,
+// replay, save, or network state. Normal and remote players stay hamsters.
+const LOCAL_IS_DEVELOPER=false;
+const LOCAL_DEVELOPER_APPEARANCE_ENABLED=false;
+const DEVELOPER_CHARACTER_SKIN = Object.freeze({
+  variant: 'dev-fox',
+  fur: '#f1f5ff',
+  cream: '#d4eaf2',
+  eyes: '#35d5cb',
+  eyeStyle: 'narrow',
+  clothing: Object.freeze({id: 'developer-cape', color: '#273955', accent: '#eac76e'}),
+  hat: Object.freeze({id: 'developer-goggles', color: '#eac76e', accent: '#5bd9ee'}),
+  accessory: Object.freeze({id: 'developer-sigil', color: '#70e0d1'}),
+});
+
+// The owner-authenticated private packager flips these build-local constants.
+// The public website and ordinary standalone keep both false.
+function localDeveloperSkin(setting={
+  isDeveloper:LOCAL_IS_DEVELOPER,
+  enabled:LOCAL_DEVELOPER_APPEARANCE_ENABLED,
+}) {
+  return setting?.isDeveloper===true&&setting?.enabled===true?DEVELOPER_CHARACTER_SKIN:null;
 }
 
 // ===== main.js =====
+
 
 
 
@@ -745,9 +1108,6 @@ function magic(ctx,o,t,ghost=false,valid=true){ctx.save();ctx.globalAlpha=ghost?
 function acorn(ctx,x,y,t){y+=Math.sin(t*3)*4;const g=ctx.createRadialGradient(x,y,4,x,y,48);g.addColorStop(0,'#ffdc79aa');g.addColorStop(1,'#ffdc7900');ctx.fillStyle=g;ctx.fillRect(x-48,y-48,96,96);ctx.save();ctx.translate(x,y);ctx.rotate(-.15);ellipse(ctx,0,5,12,15,'#d78e4a','#865332');ellipse(ctx,0,-5,15,8,'#9a603a','#74492f');line(ctx,[[0,-11],[4,-17],[9,-17]],'#795136',3);for(let i=-9;i<=9;i+=6)line(ctx,[[i,-8],[i+3,-3]],'#bf8751',1.4);ellipse(ctx,-4,5,3,6,'#efb86d');ctx.restore();}
 function hole(ctx,x,y,carrying,t){const floor=y+46;ctx.save();ctx.translate(x,floor);ctx.shadowColor='#3e354944';ctx.shadowBlur=10;ellipse(ctx,0,0,34,8,'#4c483a');ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(-29,0);ctx.quadraticCurveTo(-30,-43,0,-45);ctx.quadraticCurveTo(30,-43,29,0);ctx.closePath();ctx.fillStyle='#9e7853';ctx.fill();ctx.strokeStyle='#674d3b';ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.moveTo(-20,0);ctx.quadraticCurveTo(-20,-34,0,-35);ctx.quadraticCurveTo(20,-34,20,0);ctx.closePath();ctx.fillStyle='#40333a';ctx.fill();line(ctx,[[35,0],[35,-62]],'#77513e',5);rounded(ctx,10,-73,66,22,5,carrying?'#ffdf90':'#d9ad77','#855c42');ctx.fillStyle='#593d31';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText('HOME',43,-58);if(carrying){ctx.fillStyle='#ffefab';ctx.font='20px sans-serif';ctx.fillText('↓',0,-51+Math.sin(t*5)*4);}ctx.restore();}
 function mazeHole(ctx,x,floor,carrying,t){ctx.save();ctx.translate(x,floor);ellipse(ctx,0,0,18,4,'#4c483a');ctx.beginPath();ctx.moveTo(-16,0);ctx.quadraticCurveTo(-17,-24,0,-26);ctx.quadraticCurveTo(17,-24,16,0);ctx.closePath();ctx.fillStyle='#b28760';ctx.fill();ctx.strokeStyle='#674d3b';ctx.lineWidth=1.5;ctx.stroke();ctx.beginPath();ctx.moveTo(-10,0);ctx.quadraticCurveTo(-11,-19,0,-20);ctx.quadraticCurveTo(11,-19,10,0);ctx.closePath();ctx.fillStyle='#40333a';ctx.fill();rounded(ctx,-36,-20,16,18,4,carrying?'#ffdf90':'#d9ad77','#855c42');ellipse(ctx,-28,-7,3.2,2.6,'#75503e');for(let i=0;i<3;i++)ellipse(ctx,-32+i*4,-12,1.6,2,'#75503e');if(carrying){ctx.fillStyle='#ffefab';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText('↓',0,-30+Math.sin(t*5)*2);}ctx.restore();}
-function hamster(ctx,p,t,img,animator,dt){if(drawHamsterSprite(ctx,p,t,config,img,animator,dt))return;const x=p.x,y=p.y;ctx.save();ctx.translate(x,y);const moving=p.onGround&&Math.abs(p.vx)>15;const bob=moving?Math.sin(p.walk*1.8)*1.2:Math.sin(t*3)*.6;ctx.translate(0,-20+bob);ctx.scale(1+p.squash,1-p.squash);if(p.rolling)ctx.rotate(p.rotation);else ctx.scale(p.facing,1);
-  const outline='#98573d';if(p.rolling){ellipse(ctx,0,0,21,21,'#dc9055',outline);ellipse(ctx,1,2,15,16,'#ffdb9f');ellipse(ctx,-13,-12,6,6,'#cf8051',outline);ellipse(ctx,-12,-12,3,3,'#f4bda5');ellipse(ctx,10,-1,2.8,3.5,'#69453c');line(ctx,[[9,10],[15,7]],'#b97148',2);if(p.carrying)ellipse(ctx,13,7,8,7,'#ffe3b3');ctx.restore();return;}
-  ellipse(ctx,-18,5,6,5,'#f1c895',outline);ellipse(ctx,-12,-17,8,9,'#da8a54',outline);ellipse(ctx,-12,-17,4.6,5,'#f4b3a0');ellipse(ctx,9,-18,7,8,'#e49a61',outline);ellipse(ctx,9,-18,4,4.5,'#f2b5a2');ellipse(ctx,0,0,22,21,'#e8a15f',outline);ellipse(ctx,5,6,16,14,'#ffe3b2');const step=moving?Math.sin(p.walk*2.4)*3:0;ellipse(ctx,-9+step,18,8,4,'#f4c18d',outline);ellipse(ctx,10-step,18,7,4,'#f4c18d',outline);ellipse(ctx,10,6,p.carrying?12:8,p.carrying?10:7,'#fff0ca');ellipse(ctx,18,4,p.carrying?8:5,p.carrying?7:5,'#f7bf9e');const blink=Math.sin(t*1.4)>0.997;ellipse(ctx,9,-6,3.5,blink?.7:5,'#4e3735');if(!blink)ellipse(ctx,10,-8,1.2,1.5,'#fff5d9');ellipse(ctx,20,0,3.2,2.5,'#a96155');line(ctx,[[19,2],[17,5],[13,5]],'#9b6451',1.5);ellipse(ctx,-5,-10,5,3,'#f6bd7d');if(p.carrying){ellipse(ctx,-1,8,7,6,'#ffe9bb');}ctx.restore();}
 // Map objects keep their original collision geometry; decorative art is separate.
 function terrain(ctx,b,t){ctx.save();if(['purple','chocolate','bare'].includes(b.style)){const {x,y,w,h}=b;if(b.style==='purple'){rounded(ctx,x,y+5,w,h-5,7,'#634387','#49345f');for(let i=12;i<w-6;i+=24)line(ctx,[[x+i-5,y+27],[x+i+7,y+36],[x+i-5,y+45]],'#d5b7fa',3);rounded(ctx,x,y-3,w,15,7,'#ad79e9','#69459e');line(ctx,[[x+8,y+1],[x+w-8,y+1]],'#efd8ff',3);}else if(b.style==='chocolate'){rounded(ctx,x,y,w,h,7,'#754331','#503127');for(let i=0;i<w-8;i+=45)for(let j=0;j<h-8;j+=36)rounded(ctx,x+i+3,y+j+4,Math.min(39,w-i-5),Math.min(30,h-j-6),4,'#956047','#653b2d');rounded(ctx,x,y-3,w,10,4,'#b17a57','#69402c');}else{rounded(ctx,x,y,w,h,7,'#a8754b','#704b37');for(let j=10;j<h;j+=24){line(ctx,[[x+4,y+j],[x+w-4,y+j]],'#795035',2);for(let i=20;i<w-50;i+=85)line(ctx,[[x+i,y+j+5],[x+i+40,y+j+8]],'#cfa16a',2);}rounded(ctx,x,y-3,w,8,3,'#d5a16a','#8c5a3a');}ctx.restore();return;}if(b.kind==='ramp'){const down=b.slope==='down',y0=down?b.y:b.y+b.h,y1=down?b.y+b.h:b.y;ctx.beginPath();ctx.moveTo(b.x,y0);ctx.lineTo(b.x+b.w,y1);ctx.lineTo(b.x+b.w,y1+10);ctx.lineTo(b.x,y0+10);ctx.closePath();ctx.fillStyle='#a87551';ctx.fill();ctx.strokeStyle='#67463d';ctx.lineWidth=2;ctx.stroke();line(ctx,[[b.x,y0],[b.x+b.w,y1]],'#afcb79',5);for(let i=15;i<b.w;i+=23){const y=y0+(y1-y0)*i/b.w;line(ctx,[[b.x+i,y+3],[b.x+i-2,y+9]],'#e1b17b',1.5);}ctx.restore();return;}if(b.kind==='crystal'){const g=ctx.createLinearGradient(b.x,b.y,b.x+b.w,b.y+b.h);g.addColorStop(0,'#c6a2e1');g.addColorStop(.45,'#8866ad');g.addColorStop(1,'#594479');rounded(ctx,b.x,b.y,b.w,b.h,Math.min(5,b.h/3),g,'#503960');ctx.save();ctx.beginPath();ctx.rect(b.x+1,b.y+1,b.w-2,b.h-2);ctx.clip();for(let i=0;i<b.h;i+=26){line(ctx,[[b.x+3,b.y+i],[b.x+b.w*.6,b.y+i+12],[b.x+b.w-3,b.y+i+5]],'#e4c7f366',1.6);}ctx.restore();}else if(b.style==='gold'&&b.kind==='spring'){rounded(ctx,b.x,b.y+3,b.w,b.h,4,'#855139','#543d3f');for(let i=6;i<b.w-4;i+=10)line(ctx,[[b.x+i,b.y+8],[b.x+i+4,b.y+2]],'#f4d69b',2);rounded(ctx,b.x,b.y-3,b.w,6,3,'#ffd36f','#ae773b');line(ctx,[[b.x+5,b.y-2],[b.x+b.w-5,b.y-2]],'#fff1b1',2);ctx.restore();return;}else if(b.kind==='crumble'&&b.crumbleAge!==undefined)ctx.translate(Math.sin(t*85)*2,0);if(b.kind==='wall'){wallPlatform(ctx,b);}else if(b.kind==='spring'){rounded(ctx,b.x,b.y+7,b.w,b.h-5,8,'#d7b08a','#885b51');for(let i=12;i<b.w;i+=24){ellipse(ctx,b.x+i,b.y+5,14,12,'#e88d9f','#a65070');ellipse(ctx,b.x+i-4,b.y+1,3,3,'#ffe4c8');}}else if(['ice','honey','conveyor','moving','crumble'].includes(b.kind)){platform(ctx,b);const colors={ice:'#a8dce5',honey:'#e9b65d',conveyor:'#8d99b6',moving:'#c4a2d0',crumble:'#b58b72'};rounded(ctx,b.x,b.y-3,b.w,12,5,colors[b.kind],'#745a61');for(let i=10;i<b.w-8;i+=24){if(b.kind==='conveyor'||b.kind==='moving'){const x=b.x+i+(b.kind==='conveyor'?t*40*(b.direction||1)%12:0);line(ctx,[[x-4,b.y],[x+2*(b.direction||1),b.y+3],[x-4,b.y+6]],'#fff0c8',2);}if(b.kind==='ice')line(ctx,[[b.x+i,b.y+5],[b.x+i+9,b.y-1]],'#f3ffff',2);if(b.kind==='honey')ellipse(ctx,b.x+i,b.y+8,5,7,'#edb964');if(b.kind==='crumble')line(ctx,[[b.x+i,b.y-3],[b.x+i-3,b.y+5],[b.x+i+4,b.y+11]],'#79574e',2);}}else if(b.kind!=='crystal'&&b.kind!=='wall')platform(ctx,b);if(b.iceSide){const x=b.iceSide==='left'?b.x:b.x+b.w-5;rounded(ctx,x,b.y+1,5,b.h-2,2,'#a3e2ee','#6fa7bb');line(ctx,[[x+1,b.y+4],[x+1,b.y+b.h-4]],'#e5ffff',1.3);}ctx.restore();}
 function drawCheckpoint(ctx,q,active,t){line(ctx,[[q.x,q.y],[q.x,q.y-58]],'#80513e',5);ctx.save();ctx.translate(q.x,q.y-56);ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(16,Math.sin(t*3)*3,34,2);ctx.lineTo(29,25);ctx.lineTo(0,22);ctx.closePath();ctx.fillStyle=active?'#f6d886':'#dc9bb6';ctx.fill();ctx.strokeStyle='#855449';ctx.stroke();ellipse(ctx,15,15,5,4,'#fff0cd');for(let i=0;i<3;i++)ellipse(ctx,9+i*6,8,2.5,3,'#fff0cd');ctx.restore();}
@@ -757,7 +1117,7 @@ function drawObstacleGuide(ctx,b){if(!b.motion)return;const x=b.x+b.w/2,y=b.y+b.
 function drawCrumbleWarning(ctx,b){if(b.kind!=='crumble'||b.crumbleAge===undefined)return;const left=clamp(1-b.crumbleAge/Math.max(.001,config.crumbleDelay),0,1);rounded(ctx,b.x+5,b.y+b.h+5,b.w-10,5,2,'#68434e');if(left>0)rounded(ctx,b.x+5,b.y+b.h+5,(b.w-10)*left,5,2,left<.35?'#ff8f92':'#ffda91');}
 function drawHazard(ctx,b){if(b.h<=20)return;ctx.save();const base=b.y+b.h;const grad=ctx.createLinearGradient(0,b.y,0,base);grad.addColorStop(0,'#e0a1bc');grad.addColorStop(.42,'#9e668b');grad.addColorStop(1,'#52384f');const n=Math.max(1,Math.ceil(b.w/20));const width=b.w/n;for(let i=0;i<n;i++){const x=b.x+i*width;ctx.beginPath();ctx.moveTo(x,base);ctx.quadraticCurveTo(x+width*.25,b.y+11,x+width*.5,b.y);ctx.quadraticCurveTo(x+width*.75,b.y+11,x+width,base);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle='#603e5c';ctx.lineWidth=1.5;ctx.stroke();line(ctx,[[x+width*.45,b.y+8],[x+width*.26,base-6]],'#f1c2c6aa',1.4);}rounded(ctx,b.x,base-5,b.w,7,3,'#6a4b63');ctx.restore();}
 function drawHomeDecoration(ctx,id,x,y){ctx.save();ctx.translate(x,y);if(id==='flowerpot'){rounded(ctx,-15,-23,30,23,5,'#bd764c','#72452c');rounded(ctx,-18,-27,36,7,3,'#e7a06a','#72452c');line(ctx,[[0,-27],[0,-48]],'#58803b',3);ellipse(ctx,-7,-36,8,4,'#83ba55');ellipse(ctx,8,-40,8,4,'#83ba55');for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ellipse(ctx,Math.cos(a)*9,-51+Math.sin(a)*9,6,6,'#f4a3be','#b56b89');}ellipse(ctx,0,-51,5,5,'#ffda7c');}else if(id==='bench'){rounded(ctx,-30,-34,60,12,4,'#b98250','#68452e');rounded(ctx,-30,-19,60,9,3,'#d3a16b','#68452e');line(ctx,[[-23,-11],[-23,0],[23,0],[23,-11]],'#795034',5);}else if(id==='lantern'){line(ctx,[[0,0],[0,-70],[20,-70],[20,-60]],'#845634',5);rounded(ctx,9,-59,22,27,5,'#ffd47a','#9b6334');line(ctx,[[20,-57],[20,-34]],'#b17a3d',2);ellipse(ctx,20,-46,7,8,'#fff1b3');}ctx.restore();}
-async function boot(){let level=await loadLevel();const bg=createBackground();let quality=matchMedia('(pointer: coarse)').matches?'medium':'high';try{quality=localStorage.getItem('animalia.quality')||quality;}catch{}if(!['low','medium','high'].includes(quality))quality='high';let cameraMode='overview',showRoute=false;try{cameraMode=localStorage.getItem('animalia.maze.camera')==='follow'?'follow':'overview';}catch{}let changing=false;const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),input=createInput(()=>ui?.chatOpen()??false),audio=createAudio(),cam=createCamera();const emoteImages=loadEmoteImages(),hamsterImage=loadHamsterSprites(),hamsterAnimator=createHamsterAnimator();let particles=[],previous, state, pointer=null, ui, last=performance.now(),acc=0, fps=60, visualTime=0, elapsed=0;let cssW=innerWidth,cssH=innerHeight,dpr=1,baseScale=1,revealStart=null;
+async function boot(){let level=await loadLevel();const bg=createBackground();let quality=matchMedia('(pointer: coarse)').matches?'medium':'high';try{quality=localStorage.getItem('animalia.quality')||quality;}catch{}if(!['low','medium','high'].includes(quality))quality='high';let cameraMode='overview',showRoute=false;try{cameraMode=localStorage.getItem('animalia.maze.camera')==='follow'?'follow':'overview';}catch{}let changing=false;const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),input=createInput(()=>ui?.chatOpen()??false),audio=createAudio(),cam=createCamera();const emoteImages=loadEmoteImages(),developerSkin=localDeveloperSkin();let hamsterAnimator=createHamsterRig();let particles=[],previous, state, pointer=null, ui, last=performance.now(),acc=0, fps=60, visualTime=0, elapsed=0;let cssW=innerWidth,cssH=innerHeight,dpr=1,baseScale=1,revealStart=null;
   // Storage may be denied in private/file preview contexts; keep this session playable.
   const memoryStore=new Map();let adventureStore;try{adventureStore=localStorage;}catch{adventureStore={getItem:k=>memoryStore.get(k)??null,setItem:(k,v)=>memoryStore.set(k,String(v))};}
   let farm=loadFarm(adventureStore),farmUI=null,decorMode=null;
@@ -769,14 +1129,14 @@ async function boot(){let level=await loadLevel();const bg=createBackground();le
   async function chooseTrail(id){if(changing)return;if(!canEnterOnboarding(farm,id)){ui?.showToast('Complete the current lesson first.');return;}changing=true;try{level=await loadLevel(id);restart();}finally{changing=false;}}
 
   function readBest(id){try{return bestTime(localStorage,id);}catch{return null;}}
-  function restart(){decorMode=null;resetHamsterAnimator(hamsterAnimator);if(ui){ui.closeChat();ui.closeMenus();}farmUI?.close();state={practice:!!level.practice,tutorialDone:false,tutorial:level.practice?createTutorial(level):null,levelId:level.id,player:spawnPlayer(level.spawn,level.playerScale||1),shaman:createShaman(),mode:'hamster',status:'playing',time:config.roundSeconds,bubble:null,stage:createStage(level),levelName:level.name,difficulty:level.difficulty||null,best:readBest(level.id),newRecord:false,finish:0,falls:0,flags:0,assisted:false,award:null,profile,ghostTime:null,goalTarget:TRAIL_GOALS[level.id]||30};ghostKey=replayKey(level.id,config);replay=level.practice?null:readReplay(adventureStore,ghostKey);capture=level.practice?null:createReplayCapture(state.player);state.ghostTime=replay?.time??null;state.farm=farm;state.wallDemo=level.wallLesson?buildWallDemo(level,config):null;if(state.wallDemo&&!state.wallDemo.done)state.wallDemo=buildWallDemo(level,DEFAULT_CONFIG);previous={...state.player};particles=[];elapsed=0;acc=0;input.clear();cam.x=0;cam.y=0;cam.shake=0;resizeCamera(cam,cssW,cssH,level,cameraMode);baseScale=cam.scale;revealStart=null;updateCamera(cam,state.player,level,config,1);if(ui){ui.update(state);ui.showToast(level.homeArea?'Welcome home!':level.farmLesson?'Grow your first carrots!':level.terrainLesson?'Explore the meadow materials!':level.practice?'Welcome to your first adventure!' :level.id==='sunpetal-grove'?'Welcome! Hold Space for higher jumps · take the acorn home.':level.id==='maze-run-01'?'Slide down the ramps! · Find the acorn, then HOME.':level.id==='parkour-01'?'Hold toward a wall, then press Jump to climb!':level.id==='meadow-run'?'Follow the colorful ledges · watch your footing!':'Find the spring mushrooms · hold E near a vine!');}}
-  function respawn(){if(state.tutorial)state.tutorial.airborneJump=false;state.falls++;resetHamsterAnimator(hamsterAnimator);burst(particles,'dust',state.player.x,state.player.y-15,16);const carry=state.player.carrying;state.player=spawnPlayer(state.stage.checkpoint||level.spawn,level.playerScale||1);state.player.carrying=carry;previous={...state.player};burst(particles,'dust',state.player.x,state.player.y-15,20);audio.play('respawn');ui.showToast(state.stage.checkpoint?'Poof! Back to your flag.':'Poof! Back to the start.');}
+  function restart(){decorMode=null;hamsterAnimator=createHamsterRig();if(ui){ui.closeChat();ui.closeMenus();}farmUI?.close();state={practice:!!level.practice,tutorialDone:false,tutorial:level.practice?createTutorial(level):null,levelId:level.id,player:spawnPlayer(level.spawn,level.playerScale||1),shaman:createShaman(),mode:'hamster',status:'playing',time:config.roundSeconds,bubble:null,stage:createStage(level),levelName:level.name,difficulty:level.difficulty||null,best:readBest(level.id),newRecord:false,finish:0,falls:0,flags:0,assisted:false,award:null,profile,ghostTime:null,goalTarget:TRAIL_GOALS[level.id]||30};ghostKey=replayKey(level.id,config);replay=level.practice?null:readReplay(adventureStore,ghostKey);capture=level.practice?null:createReplayCapture(state.player);state.ghostTime=replay?.time??null;state.farm=farm;state.wallDemo=level.wallLesson?buildWallDemo(level,config):null;if(state.wallDemo&&!state.wallDemo.done)state.wallDemo=buildWallDemo(level,DEFAULT_CONFIG);previous={...state.player};particles=[];elapsed=0;acc=0;input.clear();cam.x=0;cam.y=0;cam.shake=0;resizeCamera(cam,cssW,cssH,level,cameraMode);baseScale=cam.scale;revealStart=null;updateCamera(cam,state.player,level,config,1);if(ui){ui.update(state);ui.showToast(level.homeArea?'Welcome home!':level.farmLesson?'Grow your first carrots!':level.terrainLesson?'Explore the meadow materials!':level.practice?'Welcome to your first adventure!' :level.id==='sunpetal-grove'?'Welcome! Hold Space for higher jumps · take the acorn home.':level.id==='maze-run-01'?'Slide down the ramps! · Find the acorn, then HOME.':level.id==='parkour-01'?'Hold toward a wall, then press Jump to climb!':level.id==='meadow-run'?'Follow the colorful ledges · watch your footing!':'Find the spring mushrooms · hold E near a vine!');}}
+  function respawn(){if(state.tutorial)state.tutorial.airborneJump=false;state.falls++;hamsterAnimator=createHamsterRig();burst(particles,'dust',state.player.x,state.player.y-15,16);const carry=state.player.carrying;state.player=spawnPlayer(state.stage.checkpoint||level.spawn,level.playerScale||1);state.player.carrying=carry;previous={...state.player};burst(particles,'dust',state.player.x,state.player.y-15,20);audio.play('respawn');ui.showToast(state.stage.checkpoint?'Poof! Back to your flag.':'Poof! Back to the start.');}
   function mode(){if(!onboardingDone(farm)||level.farmLesson||level.homeArea)return;if(level.wallLesson&&state.tutorial?.phase!=='free')return;if(state.status!=='playing'||ui?.chatOpen()||['intro','reveal','complete','terrain-intro','terrain-complete','wall-intro','wall-demo','wall-ready','wall-complete'].includes(state.tutorial?.phase))return;state.mode=state.mode==='hamster'?'shaman':'hamster';input.clear();ui.update(state);ui.showToast(state.mode==='shaman'?'Choose magic 1–4 · click to build':(level.practice?'Hamster mode · practice your jumps':'Hamster mode · race to the acorn'));}
   function pause(){if(!['playing','paused'].includes(state.status))return;if(ui?.chatOpen())ui.closeChat();state.status=state.status==='playing'?'paused':'playing';input.clear();ui.update(state);}
   function triggerEmote(i){if(state.status!=='playing')return;if(ui?.chatOpen()||!EMOTES[i])return;state.bubble=makeEmoteBubble(...EMOTES[i]);audio.play('emote');}
   function select(i){if(i>=0&&i<TOOLS.length){state.shaman.selected=i;ui.update(state);}}
   function tutorialNext(){const t=state.tutorial;if(!t)return;if(t.phase==='intro'){t.phase='controls';input.clear();ui.showToast('Follow the two glowing jump markers!');}else if(t.phase==='complete'){finishLesson();chooseTrail('tutorial-02');return;}else if(t.phase==='terrain-intro'){t.phase='terrain';input.clear();ui.showToast('Jump to catch the vine, A/D to swing, W to jump off!');}else if(t.phase==='terrain-complete'){finishLesson();chooseTrail('tutorial-03');return;}else if(t.phase==='wall-intro'){t.phase='wall-demo';t.demoTime=0;input.clear();}else if(t.phase==='wall-ready'){t.phase='wall-quest';input.clear();ui.showToast('Your turn! Hold toward a wall and press W to kick away.');}else if(t.phase==='wall-complete'){finishLesson();if(farmStage(farm)==='done'){if(completeOnboardingLesson(farm,'tutorial-04'))saveFarm(adventureStore,farm);chooseTrail('home');}else chooseTrail('tutorial-04');return;}ui.update(state);}
-  restart();ui=createUI({tutorialNext,canChat:()=>!farmUI?.isOpen()&&!['intro','reveal','complete','terrain-intro','terrain-complete','wall-intro','wall-demo','wall-ready','wall-complete'].includes(state.tutorial?.phase),clearInput:()=>input.clear(),blockInput:v=>{if(v)farmUI?.close();input.setBlocked(v);},best:readBest,camera:v=>{if(v){cameraMode=v;try{localStorage.setItem('animalia.maze.camera',v);}catch{}resize();}return cameraMode;},route:v=>{showRoute=v;},quality:v=>{if(v){quality=v;try{localStorage.setItem('animalia.quality',v);}catch{}resize();}return quality;},level:chooseTrail,next:()=>chooseTrail(nextTrail()),profile:()=>profile,ghost:v=>{if(v!==undefined){ghostEnabled=v;try{adventureStore.setItem('animalia.ghost.enabled',String(v));}catch{}}return ghostEnabled;},restart,mode,pause,primary:()=>state.status==='paused'?pause():restart(),mute:()=>audio.toggle(),emote:triggerEmote,select,number:i=>state.mode==='shaman'?select(i):triggerEmote(i),chat:msg=>{state.bubble=makeBubble(msg);audio.play('emote');},configChange:k=>{if(k==='roundSeconds'&&!level.practice)state.time=Math.max(0,config.roundSeconds-elapsed);}});ui.update(state);farmUI=createFarmUI({beforeOpen:()=>{ui.closeChat();ui.closeMenus();},active:()=>!!(level.farmLesson||level.homeArea)&&state.status==='playing',isHome:()=>!!level.homeArea,goGarden:()=>chooseTrail('tutorial-04'),startDecor:id=>{if(!level.homeArea||!decorAvailable(farm,id))return;decorMode=id;input.clear();ui.showToast('Click grass to place '+DECOR_ITEMS.find(i=>i.id===id).name+'.');},state:()=>farm,block:v=>input.setBlocked(v),change:(action,arg)=>{const before=farmStage(farm);if(!farmAction(farm,action,arg))return false;saveFarm(adventureStore,farm);audio.play('pickup');if(before!=='done'&&farmStage(farm)==='done'){finishLesson();audio.play('win');burst(particles,'confetti',state.player.x,state.player.y-50,70);ui.showToast('Tutorial complete! Welcome to your home.');chooseTrail('home');}else if(action==='seed'&&farm.starterBought===5)ui.showToast('Five seeds purchased! Open Garden to plant.');return true;}});farmUI.render(farm);
+  restart();ui=createUI({tutorialNext,mentorLevel:()=>level,canChat:()=>!farmUI?.isOpen()&&!['intro','reveal','complete','terrain-intro','terrain-complete','wall-intro','wall-demo','wall-ready','wall-complete'].includes(state.tutorial?.phase),clearInput:()=>input.clear(),blockInput:v=>{if(v)farmUI?.close();input.setBlocked(v);},best:readBest,camera:v=>{if(v){cameraMode=v;try{localStorage.setItem('animalia.maze.camera',v);}catch{}resize();}return cameraMode;},route:v=>{showRoute=v;},quality:v=>{if(v){quality=v;try{localStorage.setItem('animalia.quality',v);}catch{}resize();}return quality;},level:chooseTrail,next:()=>chooseTrail(nextTrail()),profile:()=>profile,ghost:v=>{if(v!==undefined){ghostEnabled=v;try{adventureStore.setItem('animalia.ghost.enabled',String(v));}catch{}}return ghostEnabled;},restart,mode,pause,primary:()=>state.status==='paused'?pause():restart(),mute:()=>audio.toggle(),emote:triggerEmote,select,number:i=>state.mode==='shaman'?select(i):triggerEmote(i),chat:msg=>{state.bubble=makeBubble(msg);audio.play('emote');},configChange:k=>{if(k==='roundSeconds'&&!level.practice)state.time=Math.max(0,config.roundSeconds-elapsed);}});ui.update(state);farmUI=createFarmUI({beforeOpen:()=>{ui.closeChat();ui.closeMenus();},active:()=>!!(level.farmLesson||level.homeArea)&&state.status==='playing',isHome:()=>!!level.homeArea,goGarden:()=>chooseTrail('tutorial-04'),startDecor:id=>{if(!level.homeArea||!decorAvailable(farm,id))return;decorMode=id;input.clear();ui.showToast('Click grass to place '+DECOR_ITEMS.find(i=>i.id===id).name+'.');},state:()=>farm,block:v=>input.setBlocked(v),change:(action,arg)=>{const before=farmStage(farm);if(!farmAction(farm,action,arg))return false;saveFarm(adventureStore,farm);audio.play('pickup');if(before!=='done'&&farmStage(farm)==='done'){finishLesson();audio.play('win');burst(particles,'confetti',state.player.x,state.player.y-50,70);ui.showToast('Tutorial complete! Welcome to your home.');chooseTrail('home');}else if(action==='seed'&&farm.starterBought===5)ui.showToast('Five seeds purchased! Open Garden to plant.');return true;}});farmUI.render(farm);
   document.getElementById('decorPutAway').onclick=()=>{if(!level.homeArea)return;decorMode=decorMode==='remove'?null:'remove';input.clear();};document.getElementById('decorCancel').onclick=()=>{decorMode=null;};document.getElementById('decorShop').onclick=()=>{if(level.homeArea){decorMode=null;farmUI.openDecor();}};
   window.addEventListener('keydown',e=>{if(e.code==='Escape'&&decorMode&&!farmUI.isOpen()){decorMode=null;e.preventDefault();e.stopImmediatePropagation();}},true);
   function resize(){const r=canvas.getBoundingClientRect();cssW=r.width;cssH=r.height;dpr=Math.min(window.devicePixelRatio||1,quality==='low'?1:quality==='medium'?1.5:2);canvas.width=Math.round(cssW*dpr);canvas.height=Math.round(cssH*dpr);resizeCamera(cam,cssW,cssH,level,cameraMode);baseScale=cam.scale;revealStart=null;updateCamera(cam,state.player,level,config,1);}
@@ -827,7 +1187,7 @@ async function boot(){let level=await loadLevel();const bg=createBackground();le
     }else{if(revealStart){Object.assign(cam,revealPose(5.4,revealStart,p,level,cssW,cssH,baseScale));cam.width=cssW/cam.scale;cam.height=cssH/cam.scale;revealStart=null;}if(level.farmLesson){const zoom=farmStage(farm)==='shop-guide'?1.45:1;cam.scale+=(baseScale*zoom-cam.scale)*Math.min(1,dt*7);cam.width=cssW/cam.scale;cam.height=cssH/cam.scale;}updateCamera(cam,demo?.p||p,level,config,dt);}
     ctx.setTransform(dpr,0,0,dpr,0,0);bg(ctx,cssW,cssH,cam,visualTime,level,p,quality);ctx.save();ctx.scale(cam.scale,cam.scale);ctx.translate(-cam.x+Math.sin(visualTime*75)*cam.shake,-cam.y+Math.cos(visualTime*62)*cam.shake*.6);
     for(const b of level.platforms)if(b.motion&&b.x+b.w+Math.abs(b.motion.x||0)>cam.x-80&&b.x-Math.abs(b.motion.x||0)<cam.x+cam.width+80&&b.y+b.h+Math.abs(b.motion.y||0)>cam.y-80&&b.y-Math.abs(b.motion.y||0)<cam.y+cam.height+80)drawObstacleGuide(ctx,b);for(const b of state.stage.platforms)if(b.x+b.w>cam.x-80&&b.x<cam.x+cam.width+80&&b.y+b.h>cam.y-80&&b.y<cam.y+cam.height+80){const drawn={...b,x:b.x-(b.dx||0)*(1-alpha),y:b.y-(b.dy||0)*(1-alpha)};terrain(ctx,drawn,visualTime);drawCrumbleWarning(ctx,drawn);}for(const b of state.stage.debris){ctx.save();ctx.globalAlpha=Math.max(0,1-b.fallAge/.75);ctx.translate(0,b.fallAge*b.fallAge*480);terrain(ctx,b,visualTime);ctx.restore();}for(const v of state.stage.vines){const held=state.player.vineId===v.id;drawVine(ctx,held?{...v,endX:p.x,endY:p.y-p.h*.75}:v);if(held){ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center';const label='A  ◀    SWING    ▶  D   ·   W  RELEASE';const w=ctx.measureText(label).width+22;rounded(ctx,p.x-w/2,p.y-105,w,25,7,'#543b42','#f5d5a0');ctx.fillStyle='#fff1d0';ctx.fillText(label,p.x,p.y-88);ctx.restore();}}for(const q of level.checkpoints||[]){if(level.camera==='overview'){ctx.save();ctx.translate(q.x,q.y);ctx.scale(.55,.55);ctx.translate(-q.x,-q.y);drawCheckpoint(ctx,q,q.id===state.stage.checkpoint?.id,visualTime);ctx.restore();}else drawCheckpoint(ctx,q,q.id===state.stage.checkpoint?.id,visualTime);}for(const b of level.hazards)drawHazard(ctx,b);for(const o of state.shaman.objects)magic(ctx,o,visualTime);if(!level.practice||state.tutorial?.foodVisible||state.tutorial?.holeVisible){if(!level.practice||state.tutorial?.holeVisible){if(level.playerScale){mazeHole(ctx,level.hole.x,level.hole.floor,state.player.carrying,visualTime);}else hole(ctx,level.hole.x,level.hole.y,state.player.carrying,visualTime);}if((!level.practice||state.tutorial?.foodVisible)&&!state.player.carrying&&state.tutorial?.phase!=='free'&&!demo?.p.carrying){ctx.save();ctx.translate(level.acorn.x,level.acorn.y);ctx.scale(level.playerScale||1,level.playerScale||1);acorn(ctx,0,0,visualTime);ctx.restore();}}if(showRoute&&level.route){ctx.save();ctx.setLineDash([5,5]);line(ctx,level.route,'#fff0a4',2.5);if(level.wallRoute){ctx.setLineDash([2,6]);line(ctx,level.wallRoute,'#9de7ff',1.6);}ctx.setLineDash([]);ctx.restore();}
-    if(demo){const g=demo.p;ctx.save();ctx.globalAlpha=.58;ctx.translate(g.x,g.y);hamster(ctx,{...g,x:0,y:0},state.tutorial.demoTime,hamsterImage,null,dt);ctx.restore();ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center';const label='GHOST GUIDE';rounded(ctx,g.x-55,g.y-84,110,22,7,'#437b8b','#b8f4ff');ctx.fillStyle='#e8fcff';ctx.fillText(label,g.x,g.y-68);ctx.restore();}
+    if(demo){const g=demo.p;ctx.save();ctx.globalAlpha=.87;ctx.translate(g.x,g.y);drawHamsterRig(ctx,{...g,x:0,y:0},config,null,{time:state.tutorial.demoTime,skin:DEVELOPER_CHARACTER_SKIN});ctx.restore();ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#d6faff';ctx.strokeStyle='#33435e';ctx.lineWidth=3;ctx.strokeText('DEV FOX',g.x,g.y-63);ctx.fillText('DEV FOX',g.x,g.y-63);ctx.restore();drawWorldSpeech(ctx,g.x,g.y-77,{...makeBubble(demo.label),age:1},cssW,cssH,dpr,emoteImages);}
     if(state.tutorial?.phase==='controls')for(const [i,m] of level.jumpTargets.entries()){
       const done=state.tutorial.jumps[i],pulse=Math.sin(visualTime*4+i)*3;ctx.save();ctx.globalAlpha=done?.55:1;ellipse(ctx,m.x,m.y-3,Math.min(m.radius,37),7,done?'#bde9a2aa':'#ffe49caa');ctx.translate(m.x,m.y-90+pulse);rounded(ctx,-23,-13,46,25,9,done?'#b7d18b':'#ffe1a0','#805944');ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#624538';ctx.fillText(done?'✓':'W · '+(i+1),0,4);line(ctx,[[0,14],[0,23]],'#ffe4ab',2);line(ctx,[[-5,19],[0,24],[5,19]],'#ffe4ab',2);ctx.restore();
     }
@@ -837,13 +1197,184 @@ async function boot(){let level=await loadLevel();const bg=createBackground();le
     if(level.farmLesson)for(const [i,q] of level.farmPlots.entries()){rounded(ctx,q.x-48,q.y-12,96,22,7,'#75452e','#513628');const crop=farm.plots[i];ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff0c8';ctx.fillText('PLOT '+(i+1),q.x,q.y+25);if(crop){const n=farmRemaining(crop);ctx.font=n?'25px sans-serif':'35px sans-serif';ctx.fillText(n?'🌱':'🥕',q.x,q.y-15);ctx.font='bold 12px sans-serif';ctx.fillText(n?farmClock(n):'READY',q.x,q.y-51);if(n&&crop.starter&&farm.sold<5){ctx.font='bold 10px sans-serif';ctx.fillText('CLICK FOR FREE SKIP',q.x,q.y-66);}}}
     // Trail signs, foreground flowers and tiny floating dust make the world feel alive.
     for(const s of level.signs||[]){if(s.compact){ctx.save();ctx.font='bold 9px sans-serif';const sw=ctx.measureText(s.label).width+13;line(ctx,[[s.x,s.y],[s.x,s.y-19]],'#80533f',2);rounded(ctx,s.x-sw/2,s.y-31,sw,14,4,'#e5bd8a','#825642');ctx.fillStyle='#634438';ctx.textAlign='center';ctx.fillText(s.label,s.x,s.y-21);ctx.restore();continue;}line(ctx,[[s.x,s.y],[s.x,s.y-46]],'#80533f',4);rounded(ctx,s.x-Math.max(37,s.label.length*3.7),s.y-52,Math.max(74,s.label.length*7.4),21,5,'#d4a36f','#825642');ctx.fillStyle='#634438';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(s.label,s.x,s.y-38);}
-    if(ghostEnabled&&!state.assisted&&state.status==='playing'&&replay){const g=sampleReplay(replay,elapsed,level.playerScale||1);if(g&&Math.hypot(g.x-p.x,g.y-p.y)>18*(p.scale||1)){ctx.save();ctx.globalAlpha=.30;ctx.translate(g.x,g.y);ctx.scale(g.scale,g.scale);drawHamsterSprite(ctx,{...g,x:0,y:0},elapsed,config,hamsterImage);ctx.restore();ctx.save();ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillStyle='#d6f9ff';ctx.strokeStyle='#5b557b';ctx.lineWidth=2;ctx.strokeText('BEST GHOST',g.x,g.y-60*g.scale);ctx.fillText('BEST GHOST',g.x,g.y-60*g.scale);ctx.restore();}}
-    ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale||1,p.scale||1);hamster(ctx,{...p,x:0,y:0},elapsed,hamsterImage,hamsterAnimator,state.status==='playing'&&!ui.menuOpen()&&!changing?dt:0);if(level.farmLesson||level.homeArea){const outfit=SHOP_ITEMS.find(i=>i.id===farm.equipped.outfit),hat=SHOP_ITEMS.find(i=>i.id===farm.equipped.hat),fur=SHOP_ITEMS.find(i=>i.id===farm.equipped.fur);if(fur){ctx.save();ctx.globalAlpha=.55;ellipse(ctx,-11,-20,8,8,fur.color);ellipse(ctx,11,-20,8,8,fur.color);ctx.restore();}if(outfit)rounded(ctx,-16,-21,32,outfit.id==='dress'?17:12,6,outfit.color,'#805b63');if(hat){ellipse(ctx,0,-42,23,5,hat.color,'#997242');rounded(ctx,-13,-53,26,12,5,hat.color,'#997242');}}ctx.restore();ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff3d8';ctx.strokeStyle='#68504e';ctx.lineWidth=3;ctx.strokeText('You',p.x,p.y-64*(p.scale||1));ctx.fillText('You',p.x,p.y-64*(p.scale||1));
+    if(ghostEnabled&&!state.assisted&&state.status==='playing'&&replay){const g=sampleReplay(replay,elapsed,level.playerScale||1);if(g&&Math.hypot(g.x-p.x,g.y-p.y)>18*(p.scale||1)){ctx.save();ctx.globalAlpha=.30;ctx.translate(g.x,g.y);ctx.scale(g.scale,g.scale);drawHamsterRig(ctx,{...g,x:0,y:0},config,null,{time:elapsed});ctx.restore();ctx.save();ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillStyle='#d6f9ff';ctx.strokeStyle='#5b557b';ctx.lineWidth=2;ctx.strokeText('BEST GHOST',g.x,g.y-60*g.scale);ctx.fillText('BEST GHOST',g.x,g.y-60*g.scale);ctx.restore();}}
+    const equipped = slot => SHOP_ITEMS.find(item => item.id === farm.equipped?.[slot]);
+    const fur = equipped('fur');
+    const skin = {clothing: equipped('outfit'), hat: equipped('hat')};
+    if (fur) skin.fur = fur.color;
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.scale(p.scale||1,p.scale||1);
+    // This is the only developer override. It affects this browser's local
+    // player drawing only. Ghosts above, future remote players, and serialized
+    // state continue through the ordinary hamster representation.
+    drawHamsterRig(ctx,{...p,x:0,y:0},config,hamsterAnimator,{
+      dt: state.status==='playing'&&!ui.menuOpen()&&!changing ? dt : 0,
+      emote: state.bubble?.face,
+      skin: developerSkin||skin,
+    });
+    ctx.restore();
+    ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff3d8';ctx.strokeStyle='#68504e';ctx.lineWidth=3;ctx.strokeText('You',p.x,p.y-64*(p.scale||1));ctx.fillText('You',p.x,p.y-64*(p.scale||1));
     if(state.mode==='shaman'&&pointer){const pt=screenToWorld(cam,pointer.x,pointer.y),o=previewObject(state.shaman,pt.x,pt.y,p.facing);magic(ctx,o,visualTime,true,canPlace(state.shaman,o,{...level,platforms:state.stage.platforms},p));}drawParticles(ctx,particles);drawWorldSpeech(ctx,p.x,p.y-76*(p.scale||1),state.bubble,cssW,cssH,dpr,emoteImages);ctx.restore();
   }
   function frame(now){const dt=Math.min(.15,(now-last)/1000);last=now;visualTime+=dt;fps=fps*.92+(.08/Math.max(.001,dt));let steps=0;if(state.status==='playing'&&!ui.menuOpen()&&!farmUI?.isOpen()&&!changing){acc+=dt;while(acc>=STEP&&steps<10){tick();acc-=STEP;steps++;if(state.status!=='playing'){acc=0;break;}}}else{acc=0;previous={...state.player};}if(state.status!=='paused')particles=updateParticles(particles,dt);render(state.status==='playing'?acc/STEP:1,dt);ui.update(state);farmUI?.render(farm);const edit=document.getElementById('homeEditor');edit.hidden=!level.homeArea||state.status!=='playing';document.getElementById('decorCancel').hidden=!decorMode;document.getElementById('decorPutAway').textContent=decorMode==='remove'?'Click decoration':'Put away';document.getElementById('decorStatus').textContent=decorMode==='remove'?'Click a decoration to return it to your bag.':decorMode?'Click grass to place your decoration.':'Buy decorations and make this meadow yours.';if(ui.debugVisible())ui.debugText(debugText(state,fps,steps));requestAnimationFrame(frame);}
   requestAnimationFrame(frame);
 }
 
+if (document.currentScript?.dataset.entry === "hamster-preview") {
+
+// ===== hamster-atlas.js =====
+// Transparent, uniformly anchored atlas export for the layered hamster preview.
+
+
+
+// Sampling durations match the rig clips in hamster.js; keep them in sync.
+const periods={"idle":[2.65,true],"walk":[0.64,true],"run":[0.34,true],"jump":[0.32,false],"fall":[0.63,true],"land":[0.16,false],"sit":[2.4,true],"sleep":[2.1,true],"dance":[0.72,true],"wallSlide":[0.54,true],"wallJump":[0.23,false],"celebrate":[0.65,true],"cry":[0.57,true],"wave":[0.51,true],"roll":[0.38,true],"vine":[0.46,true]};
+function atlasLayout(names, frames=8) {
+  if (!Number.isInteger(frames)||frames<2||frames>16) throw new RangeError('Use 2–16 frames per clip');
+  const cell=192, scale=2, anchor={x:96,y:160};
+  const clips=names.map((name,row)=>{
+    const spec=periods[name];
+    if(!spec) throw new Error('Unknown clip: '+name);
+    const [duration,loop]=spec;
+    return {name,row,duration,loop,frames:Array.from({length:frames},(_,i)=>({x:i*cell,y:row*cell,w:cell,h:cell,time:duration*i/(loop?frames:frames-1)}))};
+  });
+  return {version:1,cell,scale,anchor,width:frames*cell,height:clips.length*cell,clips};
+}
+
+function renderHamsterAtlas(skin={}, {facing=1, carrying=false, frames=8}={}) {
+  const metadata=atlasLayout(HAMSTER_ANIMATIONS,frames);
+  const canvas=document.createElement('canvas');
+  canvas.width=metadata.width; canvas.height=metadata.height;
+  const ctx=canvas.getContext('2d');
+  if(!ctx) throw new Error('Canvas rendering unavailable');
+  const player=spawnPlayer({x:0,y:0});
+  // Explicit clips select the pose. Skip the world-only ground shadow in exported art.
+  player.onGround=false; player.facing=facing===-1?-1:1; player.carrying=!!carrying;
+  metadata.facing=player.facing; metadata.carrying=player.carrying; metadata.skin=skin;
+  for(const clip of metadata.clips) for(const frame of clip.frames){
+    ctx.save(); ctx.beginPath(); ctx.rect(frame.x,frame.y,frame.w,frame.h); ctx.clip();
+    ctx.translate(frame.x+metadata.anchor.x,frame.y+metadata.anchor.y); ctx.scale(metadata.scale,metadata.scale);
+    player.rotation=frame.time*Math.PI*2/.38;
+    drawHamsterRig(ctx,player,config,null,{time:frame.time,clip:clip.name,skin}); ctx.restore();
+  }
+  return {canvas,metadata};
+}
+
+// ===== hamster-preview.js =====
+
+
+
+
+
+
+const field = id => document.getElementById(id);
+const canvas = field('stage');
+const ctx = canvas.getContext('2d');
+const clip = field('clip');
+const labels = {
+  idle: 'Idle breathing', walk: 'Walking', run: 'Running', jump: 'Jumping',
+  fall: 'Falling', land: 'Landing', sit: 'Sitting', sleep: 'Sleeping',
+  dance: 'Dancing', wallSlide: 'Wall sliding', wallJump: 'Wall jumping',
+  celebrate: 'Celebrating', cry: 'Crying', wave: 'Waving', roll: 'Rolling', vine: 'Vine hang',
+};
+const airborne = new Set(['jump', 'fall', 'wallSlide', 'wallJump', 'vine']);
+for (const name of HAMSTER_ANIMATIONS) clip.add(new Option(labels[name], name));
+for (const item of SHOP_ITEMS) {
+  if (item.slot === 'outfit') field('clothing').add(new Option(item.name, item.id));
+  if (item.slot === 'hat') field('hat').add(new Option(item.name, item.id));
+}
+const player = spawnPlayer({x: 0, y: 0});
+let age = 0;
+let lastFrame = null;
+let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pause = field('pause');
+function showPauseLabel() {
+  pause.textContent = paused ? 'Play' : 'Pause';
+}
+pause.addEventListener('click', () => {
+  paused = !paused;
+  showPauseLabel();
+});
+showPauseLabel();
+field('replay').addEventListener('click', () => {
+  age = 0;
+  paused = false;
+  showPauseLabel();
+});
+clip.addEventListener('change', () => { age = 0; });
+
+function readSkin() {
+  return {
+    fur: field('fur').value, eyes: field('eyes').value,
+    eyeStyle: field('eyeStyle').value, expression: field('expression').value,
+    clothing: SHOP_ITEMS.find(item => item.id === field('clothing').value),
+    hat: SHOP_ITEMS.find(item => item.id === field('hat').value),
+    accessory: field('accessory').checked ? {color: '#a98adb'} : null,
+  };
+}
+
+function frame(now) {
+  if (!paused && lastFrame !== null) age += Math.min(now - lastFrame, 100) / 1000;
+  lastFrame = now;
+  player.facing = field('mirror').checked ? -1 : 1;
+  player.onGround = !airborne.has(clip.value);
+  player.carrying = field('carry').checked;
+  player.rotation = age * Math.PI * 2 / .38;
+  const skin = readSkin();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#8f9e78';
+  ctx.beginPath();
+  ctx.moveTo(35, 237);
+  ctx.lineTo(605, 237);
+  ctx.stroke();
+  for (const [x, scale] of [[230, 3], [480, 1]]) {
+    ctx.save();
+    ctx.translate(x, 237);
+    ctx.scale(scale, scale);
+    drawHamsterRig(ctx, player, config, null, {time: age, clip: clip.value, skin});
+    if (field('hitbox').checked) {
+      const box = bodyRect(player);
+      ctx.strokeStyle = '#76549b';
+      ctx.lineWidth = 1 / scale;
+      ctx.setLineDash([3 / scale, 3 / scale]);
+      ctx.strokeRect(box.x, box.y, box.w, box.h);
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = '#42394b';
+  ctx.textAlign = 'center';
+  ctx.font = '16px system-ui';
+  ctx.fillText('3× detail', 230, 269);
+  ctx.fillText('1× world scale', 480, 269);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+let lastExport=null;
+function downloadFile(blob,name){
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download=name; document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+field('exportAtlas').addEventListener('click',()=>{
+  const button=field('exportAtlas'),status=field('exportStatus');
+  button.disabled=true; field('exportMetadata').disabled=true; lastExport=null;
+  try {
+    const {canvas,metadata}=renderHamsterAtlas(readSkin(),{facing:field('mirror').checked?-1:1,carrying:field('carry').checked});
+    canvas.toBlob(blob=>{
+      button.disabled=false;
+      if(!blob){status.textContent='PNG export failed.';return;}
+      lastExport=metadata; downloadFile(blob,'animalia-hamster-atlas.png');
+      field('exportMetadata').disabled=false; status.textContent='PNG generated. Download its matching frame metadata next.';
+    },'image/png');
+  }catch(error){button.disabled=false;status.textContent='Export failed: '+error.message;}
+});
+field('exportMetadata').addEventListener('click',()=>{
+  if(lastExport)downloadFile(new Blob([JSON.stringify(lastExport,null,2)],{type:'application/json'}),'animalia-hamster-atlas.json');
+});
+
+} else {
 boot().catch(e=>{console.error(e);document.getElementById("loading").textContent="Unable to start Animalia.";});
+}
 })();

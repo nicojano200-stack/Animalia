@@ -29,7 +29,7 @@ No build step is needed for the supplied project. After editing code or JSON, ru
 
 ## Tests
 
-Run `npm test` with Node.js (no dependencies). Both Classic and Snappy movement presets complete the tutorial, including the two marked landings, reveal sequence, acorn and home. Existing physics and asset tests also run. Optional: install Python Playwright and Chromium, then run `python browser-test.py /path/to/Animalia_Play.html`. This uses an instrumented in-memory copy with fixed-step advancement; the shipped game has no test hooks. Mobile-sized layout was checked, but real phone performance and touch playtesting remain unverified.
+Run `npm test` with Node.js (no dependencies). Both Classic and Snappy movement presets complete the tutorial, including the two marked landings, reveal sequence, acorn and home. Existing physics and asset tests also run. Optional: install Python Playwright and Chromium, then run `python browser-test.py /path/to/Animalia_Play.html`. This checks the transition to Tutorial 02, all 16 hamster clips, layered rendering, and collision bounds. It uses an instrumented in-memory copy with fixed-step advancement; the shipped game has no test hooks. Mobile-sized layout was checked, but real phone performance and touch playtesting remain unverified.
 
 ## Tutorial 04 — Little Farmer
 After wall jumping, the guided shop opens. Character selection is a placeholder; cosmetics and fur options can be purchased with coins. Buy five free carrot seeds individually, choose garden plots, wait five real minutes per plant, harvest and sell for ten coins each. After the starter lesson, additional seeds cost three coins. Farm progress is stored in the browser; no account or server sync is included.
@@ -44,3 +44,49 @@ After selling the five tutorial carrots, players enter their own initially empty
 
 ### Continuous onboarding
 New players start at Tutorial 01. Only the current lesson is accessible until all four are completed; completing a lesson saves the next checkpoint. The fifth carrot sale unlocks Home automatically, and future sessions start there. Previously completed farming saves migrate to Home without losing items. Tutorial replay and garden travel are available after onboarding.
+
+## Hamster character preview
+
+For a local playtest, extract the entire source ZIP. Open
+`src/hamster-preview.html` in Chrome to review poses and export a sprite sheet.
+Select **Back to Animalia** to play the game, or open `index.html` in the extracted
+folder. Both pages run locally without a build step or server.
+
+For development, run `python -m http.server 8765` from the repository and open
+`http://localhost:8765/src/hamster-preview.html`. Review the idle, walking,
+running, jumping, falling, landing, sitting, sleeping, dancing, wall sliding,
+wall jumping, celebrating, crying, and waving clips. Roll and vine hang are
+also available. Use Replay to restart a one-shot clip, and Show collision box
+to compare any outfit or pose with the actual player rectangle.
+
+Open `http://localhost:8765/` for the real movement and tutorial flow. Try
+the emote shortcuts while standing still to see gestures (1 wave, 2 sit,
+3 dance, 4 cry, 6 celebrate, 7 sleep). Movement takes priority over gestures.
+The player's existing earned outfits, hats and fur colors are applied to the
+new renderer using the saved item IDs.
+
+The Canvas rig in `src/hamster.js` uses a feet-centered origin and shared pose
+channels for the head, body, eyes, cheeks and paws. Fur and eye colors are
+palette values. Clothing and accessories attach to the body; hats and
+expressions follow the head. Eye styles, expression presets and the pendant
+are available in the preview. Equipping those additions in the shop awaits a
+future inventory update. The renderer reads the existing physics state and
+keeps its animation clock and pose separate from simulation and replays.
+
+## Private developer appearance
+
+Authenticate GitHub CLI as the repository owner, then run
+`python build-developer.py` to create `Animalia_Developer_Play.html`. The
+packager verifies the `nicojano200-stack` GitHub login and flips the private
+build's `isDeveloper` and appearance flags. Only its local-player render call
+uses the exclusive cape, crown, sigil and palette. Run
+`python build-developer.py --enabled false` to build the same owner-verified
+file with the appearance disabled. Reload after rebuilding.
+
+The ordinary website and `build-standalone.py` never set the developer flag.
+Tutorial guides, replay ghosts, the animation preview and atlas exports always
+render the normal hamster. The developer setting is absent from player state,
+saves, physics, collision and replay frames. Animalia currently has no account
+authentication, multiplayer server or remote-player transport, so the local
+flag grants no server authority. Anyone holding the generated developer HTML
+can display its appearance locally, so keep that output private.
