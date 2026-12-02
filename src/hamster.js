@@ -126,6 +126,16 @@ function hamsterArt() {
     nose: new Path2D('M2 -3 Q4 -5 8 -4 Q11 -3 9 -1 Q7 2 5 0 Z'),
     shirt: new Path2D('M-15 -21 Q0 -13 15 -21 L17 -10 Q14 -4 0 -4 Q-13 -4 -17 -10 Z'),
     dress: new Path2D('M-14 -22 Q0 -14 14 -22 L19 -6 Q0 1 -19 -6 Z'),
+    foxTail: new Path2D('M-12 -12 Q-27 -9 -25 -23 Q-25 -29 -20 -32 Q-20 -23 -12 -23 Q-5 -21 -7 -15 Z'),
+    foxTailTip: new Path2D('M-25 -23 Q-25 -29 -20 -32 Q-20 -26 -17 -24 L-22 -19 Z'),
+    foxEarL: new Path2D('M-17 -6 L-19 -24 Q-19 -26 -16 -24 L-4 -13 Z'),
+    foxEarR: new Path2D('M4 -13 L15 -25 Q17 -27 18 -24 L16 -6 Z'),
+    foxInnerL: new Path2D('M-15 -12 L-16 -21 L-8 -13 Z'),
+    foxInnerR: new Path2D('M8 -13 L15 -21 L14 -11 Z'),
+    foxHead: new Path2D('M-16 -10 Q-10 -18 1 -17 Q12 -18 16 -8 L18 -2 L15 3 L20 4 L10 9 Q2 11 -7 7 L-17 4 L-14 1 L-19 -2 Z'),
+    foxMask: new Path2D('M-17 1 Q-13 -7 -6 -4 L2 1 Q8 -5 16 -1 L20 4 L10 9 Q2 11 -7 7 L-17 4 Z'),
+    foxFringe: new Path2D('M-5 -17 L-1 -21 L4 -17 L8 -18 L6 -13 L0 -15 Z'),
+    foxNose: new Path2D('M6 -1 Q10 -3 13 0 Q12 3 9 2 Z'),
     developerCape: new Path2D('M-13 -27 Q-22 -21 -18 -5 Q-11 -1 0 -5 Q11 -1 18 -5 Q21 -21 12 -27 Q0 -19 -13 -27 Z'),
     developerMantle: new Path2D('M-15 -25 Q0 -16 15 -25 L17 -17 Q0 -10 -17 -17 Z'),
     cap: new Path2D('M-12 -18 Q-11 -30 2 -30 Q12 -30 13 -18 Z'),
@@ -168,6 +178,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
   const {fur, cream} = skin;
+  const isFox = skin.variant === 'dev-fox';
   const paths = hamsterArt();
   const waving = name === 'wave';
   const gripping = name === 'vine';
@@ -182,7 +193,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     // Fit the complete outfit around a fixed roll pivot, independent of the preceding pose.
     ctx.translate(0,-20.5);
     ctx.rotate((player.rotation ?? age * cycle / clips.roll.period) * (facing === -1 ? -1 : 1));
-    ctx.scale(.70,.56);
+    ctx.scale(isFox ? .57 : .70,isFox ? .49 : .56);
     ctx.translate(0,29);
   } else {
     ctx.translate(name === 'wallSlide' ? -3 : 0,-pose.lift);
@@ -192,7 +203,15 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.lineWidth = 1.55;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  oval(ctx,-15,-13,5.1,4.3,fur,outline,-.35);
+  if (isFox) {
+    ctx.save();
+    ctx.translate(-10,-16);
+    ctx.rotate(name === 'roll' ? 0 : Math.sin(age*5)*.10);
+    ctx.translate(10,16);
+    shape(ctx,paths.foxTail,fur,outline);
+    shape(ctx,paths.foxTailTip,'#5bd9ee',outline);
+    ctx.restore();
+  } else oval(ctx,-15,-13,5.1,4.3,fur,outline,-.35);
   const stride = name === 'roll' ? 0 : pose.stride;
   const step = name === 'roll' ? 0 : pose.step;
   oval(ctx,-9+stride,-3.5-Math.max(0,step),5.9,2.8,cream,outline,.05);
@@ -215,7 +234,12 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   }
   if (skin.accessory) {
     if (skin.accessory.id === 'developer-sigil') {
-      ctx.save();ctx.translate(3,-17);shape(ctx,paths.developerStar,skin.accessory.color,outline);ctx.restore();
+      ctx.save();ctx.translate(3,-17);
+      if (isFox) {
+        oval(ctx,0,0,3.9,3.9,'#eac76e',outline);
+        oval(ctx,0,0,2.2,2.2,skin.accessory.color,outline);
+      } else shape(ctx,paths.developerStar,skin.accessory.color,outline);
+      ctx.restore();
     } else {
       oval(ctx,3,-17,3,3,skin.accessory.color,outline);
       oval(ctx,2.4,-17.7,.85,.85,'#fff4dc');
@@ -225,21 +249,31 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.save();
   ctx.translate(0,-28);
   if (name !== 'roll') ctx.rotate(pose.head);
-  oval(ctx,-12,-14,6.25,6.6,fur,outline,-.24);
-  oval(ctx,-12,-14,3.6,4,'#eb997e',null,-.24);
-  oval(ctx,10,-16,6.35,6.15,fur,outline,.17);
-  oval(ctx,10,-16,3.65,3.65,'#eb997e',null,.17);
-  shape(ctx,paths.head,fur,outline);
-  shape(ctx,paths.forelock,fur,outline);
-  shape(ctx,paths.cheekShade,'#6b333021');
-  oval(ctx,-7,-15,6.2,1.5,'#fff0bd80',null,-.17);
-  shape(ctx,paths.muzzle,cream);
+  if (isFox) {
+    shape(ctx,paths.foxEarL,fur,outline);
+    shape(ctx,paths.foxEarR,fur,outline);
+    shape(ctx,paths.foxInnerL,'#5bd9ee',outline);
+    shape(ctx,paths.foxInnerR,'#5bd9ee',outline);
+    shape(ctx,paths.foxHead,fur,outline);
+    shape(ctx,paths.foxMask,cream);
+    shape(ctx,paths.foxFringe,'#5bd9ee',outline);
+  } else {
+    oval(ctx,-12,-14,6.25,6.6,fur,outline,-.24);
+    oval(ctx,-12,-14,3.6,4,'#eb997e',null,-.24);
+    oval(ctx,10,-16,6.35,6.15,fur,outline,.17);
+    oval(ctx,10,-16,3.65,3.65,'#eb997e',null,.17);
+    shape(ctx,paths.head,fur,outline);
+    shape(ctx,paths.forelock,fur,outline);
+    shape(ctx,paths.cheekShade,'#6b333021');
+    oval(ctx,-7,-15,6.2,1.5,'#fff0bd80',null,-.17);
+    shape(ctx,paths.muzzle,cream);
+  }
   oval(ctx,-10,1,3.7,1.65,'#ec987d');
   oval(ctx,14,0,2.7,1.4,'#ec987d');
   shape(ctx,paths.brow,fur,'#70443c80');
   eye(ctx,-7,-5,3.55,skin.eyes,face,skin.eyeStyle === 'narrow');
   eye(ctx,8,-6,3.9,skin.eyes,face,skin.eyeStyle === 'narrow');
-  shape(ctx,paths.nose,'#86494b');
+  shape(ctx,isFox ? paths.foxNose : paths.nose,isFox ? '#28364e' : '#86494b');
   ctx.beginPath();
   ctx.moveTo(6,0);
   ctx.lineTo(6,2.1);
@@ -251,7 +285,17 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.stroke();
   if (face === 'surprised') oval(ctx,6,4,1.9,2.4,outline);
   if (skin.hat) {
-    if (skin.hat.id === 'developer-crown') {
+    if (isFox && skin.hat.id === 'developer-goggles') {
+      // Forehead goggles leave the eyes and expressions visible.
+      oval(ctx,-7,-13,5.2,3.7,skin.hat.color,outline);
+      oval(ctx,5,-13,5.2,3.7,skin.hat.color,outline);
+      oval(ctx,-7,-13,3.6,2.3,'#365879',outline);
+      oval(ctx,5,-13,3.6,2.3,'#365879',outline);
+      oval(ctx,-8,-14,1.4,.7,skin.hat.accent);
+      oval(ctx,4,-14,1.4,.7,skin.hat.accent);
+      ctx.beginPath();ctx.moveTo(-2,-13);ctx.lineTo(0,-13);
+      ctx.strokeStyle=skin.hat.color;ctx.stroke();
+    } else if (skin.hat.id === 'developer-crown') {
       shape(ctx,paths.developerCrown,skin.hat.color,outline);
       oval(ctx,0,-19,12.5,2,skin.hat.accent,outline);
     } else {
