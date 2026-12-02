@@ -94,6 +94,7 @@ export function mentorCue(s,farmLessonStage){
   if(!t.jumps[0])return cue('jump-one','Stand at the first glowing marker and press W. Land on the marker!','W');
   return cue('jump-two','Move toward the raised block and jump with D + W. Land on the second marker.','D + W');
  }
+ if(t.phase==='reveal')return cue('reveal',t.revealTime<.7?'Well done!':t.revealTime<2.6?'Look, a golden acorn!':t.revealTime<3.55?'This is your hamster hole.':'Now collect the acorn and bring it home.');
  if(t.phase==='food')return s.player.carrying?cue('return','Carry the acorn back to the hamster hole. Jump over the block on the way.','A + W'):cue('pickup','Follow me to the golden acorn. Touch it to pick it up.','D');
  if(t.phase==='terrain'){
   const next=TERRAIN_TASKS.find(q=>!t.terrainDone[q.id]);if(!next)return null;
@@ -118,16 +119,18 @@ export function buildMentorDemo(level,cfg,id){
  if(id==='jump-one'&&first){spawn.x=first.x;spawn.y=first.y;}
  if(id==='jump-two'&&second){spawn.x=second.x-155;spawn.y=ground.y;}
  if(id==='pickup'&&level.acorn){spawn.x=level.acorn.x-150;spawn.y=ground.y;}
- if(id==='return'&&level.hole){spawn.x=level.hole.x+160;spawn.y=ground.y;}
+ if(id==='return'&&level.hole){spawn.x=level.acorn.x;spawn.y=ground.y;}
+ if(id==='right')spawn.x=200;
  if(target){spawn.x=target.x+35;spawn.y=target.y;}
  if(id==='spring'&&target){spawn.x=target.x-75;spawn.y=ground.y;}
- let p=spawnPlayer(spawn),stage=createStage(level),frames=[],caught=false,swing=0,released=false;
+ let p=spawnPlayer(spawn),stage=createStage(level),frames=[],caught=false,swing=0,released=false,returnJumped=false,delivered=false;
  if(id==='return')p.carrying=true;
- for(let i=0;i<220;i++){
+ for(let i=0;i<(id==='return'?440:220);i++){
   const keys=emptyInput();
-  if(id==='left'||id==='return')keys.left=i>1&&i<130;
+  if(id==='left')keys.left=i>1&&i<130;
+  if(id==='return'&&!delivered){keys.left=i>1;const launch=!returnJumped&&p.x<1320&&p.onGround;if(launch)returnJumped=true;keys.jump=returnJumped&&p.x>1050;keys.jumpPressed=launch;}
   if(['right','grass','chocolate','wood'].includes(id))keys.right=i>1&&i<130;
-  if(id==='ice')keys.right=i>1&&i<70;
+  if(id==='ice')keys.right=i>1&&i<32;
   if(id==='spring')keys.right=i>1&&i<38;
   if(id==='pickup')keys.right=!p.carrying&&i>1;
   if(id==='jump-one'||id==='jump-two'){keys.jump=i>=4&&i<55;keys.jumpPressed=i===4;keys.right=id==='jump-two'&&i>=2&&p.x<(second?.x||0)-12;}
@@ -140,7 +143,7 @@ export function buildMentorDemo(level,cfg,id){
   p=updatePlayer(p,keys,{width:level.width,platforms:stage.platforms,fans:[],vines:stage.vines},cfg,STEP).player;
   if(p.vineId!=null)caught=true;
   if(id==='pickup'&&acornReached(level,p))p.carrying=true;
-  if(id==='return'&&homeReached(level,p))p.carrying=false;
+  if(id==='return'&&homeReached(level,p)){p.carrying=false;delivered=true;p.vx=0;}
   frames.push({p:{...p},keys:{left:keys.left,right:keys.right,jump:keys.jump},vines:stage.vines.map(v=>({...v}))});
  }
  return frames;
