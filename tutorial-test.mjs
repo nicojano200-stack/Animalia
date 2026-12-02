@@ -49,6 +49,6 @@ const {onboardingLevel,onboardingDone,canEnterOnboarding,completeOnboardingLesso
 const mentorState={levelId:'tutorial-01',tutorial:{...createTutorial(level),phase:'controls'},player:spawnPlayer(level.spawn)};
 assert.equal(mentorCue(mentorState).id,'left');mentorState.tutorial.left=2;assert.equal(mentorCue(mentorState).id,'right');mentorState.tutorial.right=2;assert.equal(mentorCue(mentorState).id,'jump-one');mentorState.tutorial.jumps[0]=true;assert.equal(mentorCue(mentorState).id,'jump-two');
 const beforeMentor=JSON.stringify([level,meadow,mentorState]);
-for(const [map,ids] of [[level,['left','right','jump-one','jump-two','pickup','return']],[meadow,['vine','grass','ice','spring','chocolate','wood']]])for(const id of ids){const demo=buildMentorDemo(map,{...DEFAULT_CONFIG},id);assert.equal(demo.length,220);assert(demo.every(f=>Number.isFinite(f.p.x)&&Number.isFinite(f.p.y)));}
+for(const [map,ids] of [[level,['left','right','jump-one','jump-two','pickup','return']],[meadow,['vine','grass','ice','spring','chocolate','wood']]])for(const id of ids){const demo=buildMentorDemo(map,{...DEFAULT_CONFIG},id);assert.equal(demo.length,id==='return'?440:220);assert(demo.every(f=>Number.isFinite(f.p.x)&&Number.isFinite(f.p.y)));}
 assert.equal(JSON.stringify([level,meadow,mentorState]),beforeMentor);
 console.log('PASS: Dev Fox mentor cues and isolated physics rehearsals.');
