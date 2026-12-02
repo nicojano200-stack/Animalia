@@ -52,3 +52,15 @@ const beforeMentor=JSON.stringify([level,meadow,mentorState]);
 for(const [map,ids] of [[level,['left','right','jump-one','jump-two','pickup','return']],[meadow,['vine','grass','ice','spring','chocolate','wood']]])for(const id of ids){const demo=buildMentorDemo(map,{...DEFAULT_CONFIG},id);assert.equal(demo.length,id==='return'?440:220);assert(demo.every(f=>Number.isFinite(f.p.x)&&Number.isFinite(f.p.y)));}
 assert.equal(JSON.stringify([level,meadow,mentorState]),beforeMentor);
 console.log('PASS: Dev Fox mentor cues and isolated physics rehearsals.');
+
+for(const preset of ['classic','snappy']){
+ const cfg={...DEFAULT_CONFIG};applyMovementPreset(cfg,preset);
+ const replay=(map,id)=>buildMentorDemo(map,cfg,id).map(frame=>frame.p);
+ const right=replay(level,'right');assert(right.at(-1).x-right[0].x>400);
+ const jump=replay(level,'jump-two');assert.equal(jump.at(-1).groundId,'jump-block');
+ const carry=replay(level,'return');assert(carry.some(p=>!p.onGround));assert(!carry.at(-1).carrying);assert(Math.abs(carry.at(-1).x-level.hole.x)<30);
+ const pickup=replay(level,'pickup');assert(pickup.at(-1).carrying);
+ const vine=replay(meadow,'vine');assert(vine.some(p=>p.vineId!=null));assert(vine.at(-1).vineId==null);
+ const ice=replay(meadow,'ice');assert(ice.every(p=>p.groundId==='ice'));assert(ice.at(-1).x>ice[19].x+20);
+ const spring=replay(meadow,'spring');assert(spring.some(p=>!p.onGround));
+}
