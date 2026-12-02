@@ -502,7 +502,7 @@ function buildMentorDemo(level,cfg,id){
   if(id==='left')keys.left=i>1&&i<130;
   if(id==='return'&&!delivered){keys.left=i>1;const launch=!returnJumped&&p.x<1320&&p.onGround;if(launch)returnJumped=true;keys.jump=returnJumped&&p.x>1050;keys.jumpPressed=launch;}
   if(['right','grass','chocolate','wood'].includes(id))keys.right=i>1&&i<130;
-  if(id==='ice')keys.right=i>1&&i<32;
+  if(id==='ice')keys.right=i>1&&i<20;
   if(id==='spring')keys.right=i>1&&i<38;
   if(id==='pickup')keys.right=!p.carrying&&i>1;
   if(id==='jump-one'||id==='jump-two'){keys.jump=i>=4&&i<55;keys.jumpPressed=i===4;keys.right=id==='jump-two'&&i>=2&&p.x<(second?.x||0)-12;}
