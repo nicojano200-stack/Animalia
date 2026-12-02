@@ -762,7 +762,7 @@ const clips = {
 const HAMSTER_ANIMATIONS = Object.freeze(Object.keys(clips));
 
 function createHamsterRig() {
-  return {pose: {...neutral}, clip: null, age: 0, gait: 0, ground: null, landTime: 0, time: 0};
+  return {pose: {...neutral}, clip: null, age: 0, gait: 0, ground: null, landTime: 0, time: 0, spriteMotion: null};
 }
 
 function physicsClip(player, speed, rig, config, dt) {
@@ -1035,52 +1035,86 @@ function playerSpriteAtlas(){
   if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src=globalThis.ANIMALIA_HD_PLAYER_ATLAS||'assets/hamster-player-hd.svg?v=3';}
   return playerSpriteImage.complete&&playerSpriteImage.naturalWidth===768&&playerSpriteImage.naturalHeight===1056?playerSpriteImage:null;
 }
+// Continuous presentation clock, independent from the fixed-step player physics.
+// Keep the original images crisp: animate the pose between cel changes, not
+// semi-transparent overlays of two different faces.
+function spriteMotion(rig,player,name,facing,options){
+  const dt=Math.min(.1,Math.max(0,options.dt||0));
+  const speed=Math.abs(player.vx||0);
+  const moving=name==='walk'||name==='run';
+  const rate=10+6*clamp01((speed-25)/235);
+  const initial={phase:0,carryPhase:0,idlePhase:0,speed,turn:1,sx:1,sy:1,bob:0,lean:0,air:0,face:facing,clip:name,rate};
+  const v=rig?(rig.spriteMotion??=initial):initial;
+  if(!rig)return v;
+  const k=1-Math.exp(-dt*18);
+  v.speed=lerp(v.speed,speed,k);v.rate=lerp(v.rate,rate,k);
+  if(moving)v.phase=(v.phase+dt*v.rate/8)%1;
+  v.idlePhase=(v.idlePhase+dt*8/8)%1;
+  if(player.carrying)v.carryPhase=(v.carryPhase+dt*(moving?v.rate:8)/8)%1;
+  if(v.face!==facing){v.turn=.87;v.face=facing;}
+  v.turn=lerp(v.turn,1,1-Math.exp(-dt*22));
+  const strength=clamp01(v.speed/260),wave=Math.sin(v.phase*cycle);
+  let sx=1,sy=1,bob=0,lean=0;
+  if(name==='idle'){const breath=Math.sin(v.idlePhase*cycle);sx=1-.014*breath;sy=1+.025*breath;}
+  if(moving){sx=1+.025*wave*strength;sy=1-.035*wave*strength;bob=(1-Math.cos(v.phase*cycle*2))*.75*strength;lean=.035*strength;}
+  if(name==='jump'){sx=.97;sy=1.055;lean=-.055;}
+  if(name==='fall'){sx=.985;sy=1.025;lean=.055;}
+  if(name==='land'){const impact=1-clamp01(rig.age/clips.land.period);sx=1+.10*impact;sy=1-.13*impact;}
+  if(name==='roll'){sx=1;sy=1;lean=0;}
+  v.sx=lerp(v.sx,sx,k);v.sy=lerp(v.sy,sy,k);v.bob=lerp(v.bob,bob,k);v.lean=lerp(v.lean,lean,k);
+  // Air pose progresses monotonically with the velocity, never jumps backwards
+  // when the simulation changes from ascent to descent.
+  if(name==='jump'&&v.clip!=='jump')v.air=0;
+  if(name==='jump')v.air=Math.max(v.air,clamp01(rig.age/.32)*3);
+  if(name==='fall')v.air=Math.max(v.air,3+clamp01(Math.abs(player.vy||0)/650)*3);
+  v.clip=name;
+  return v;
+}
 function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const rows=playerSpriteRows[name];
   if(!rows||skin.variant||skin.clothing||skin.hat||skin.accessory||
     skin.fur!==defaults.fur||skin.cream!==defaults.cream||skin.eyes!==defaults.eyes||
-    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression)return false;
+    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression){
+    if(rig)rig.spriteMotion=null;
+    return false;
+  }
   const image=playerSpriteAtlas();if(!image)return false;
   const left=facing===-1;
-  let row=rows[left?1:0],frame=0,count=rows[2],phase=0;
-  const rate=name==='walk'?10:name==='run'?16:12;
+  const v=spriteMotion(rig,player,name,facing,options);
+  let row=rows[left?1:0],frame=0,count=rows[2];
   const unit=96,size=76,anchor=size*88/unit;
-  const wrap=v=>((v%1)+1)%1;
+  const wrap=x=>((x%1)+1)%1;
   const moving=name==='walk'||name==='run';
+  const phase=rig&&!options.clip?(moving?v.phase:v.idlePhase):wrap(age*(moving?(name==='run'?16:10):8)/8);
   if(player.carrying&&name!=='roll'){
-    row=10;count=8;frame=Math.floor(Math.max(0,age)*(moving?rate:12))%count;
+    row=10;count=8;frame=Math.floor((rig&&!options.clip?v.carryPhase:wrap(age*(moving?12:8)/8))*count);
   }else if(name==='roll'){
-    // Entry pose, then loop only the three tightly tucked ball frames.
-    if(age<.085)frame=0;
-    else if(age<.14)frame=1;
-    else frame=(left?1:2)+Math.floor((age-.14)*16)%3;
+    if(age<.055)frame=0;
+    else if(age<.10)frame=1;
+    else frame=(left?1:2)+Math.floor((age-.10)*16)%3;
   }else if(name==='jump'){
-    phase=clamp01(age/clips.jump.period);frame=Math.min(3,Math.floor(phase*4));
+    frame=Math.min(3,Math.floor(rig&&!options.clip?v.air:clamp01(age/clips.jump.period)*4));
   }else if(name==='fall'){
-    phase=clamp01(Math.abs(player.vy||0)/650);frame=4+Math.min(2,Math.floor(phase*3));
+    frame=Math.max(3,Math.min(6,Math.floor(rig&&!options.clip?v.air:3+clamp01(Math.abs(player.vy||0)/650)*3)));
   }else if(name==='land'){
-    phase=clamp01(age/clips.land.period);frame=Math.min(count-1,Math.floor(phase*count));
-  }else{
-    phase=moving&&rig&&!options.clip?wrap(rig.gait):wrap(age*rate/count);
-    frame=Math.floor(phase*count);
-  }
+    frame=Math.min(count-1,Math.floor(clamp01(age/clips.land.period)*count));
+  }else frame=Math.min(count-1,Math.floor(phase*count));
   ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  // Align the sprite to the physical canvas pixel grid without moving the player.
-  if(typeof ctx.getTransform==='function'){
-    const t=ctx.getTransform();
-    if(Math.abs(t.b)<1e-8&&Math.abs(t.c)<1e-8&&t.a&&t.d)ctx.translate((Math.round(t.e)-t.e)/t.a,(Math.round(t.f)-t.f)/t.d);
-  }
-  // Outer rig already mirrors left; directional rows are authored facing left.
-  // The carry row is right-facing only, so retain the outer mirror for that row.
+  // Avoid snapping a moving character to discrete pixel positions.
+  // Preserve the continuously interpolated world coordinates.
   if(left&&row!==10)ctx.scale(-1,1);
-  if(name==='idle')ctx.scale(1+Math.sin(age*cycle/2.65)*.008,1+Math.sin(age*cycle/2.65)*.015);
-  if(moving)ctx.translate(0,-Math.abs(Math.sin(phase*cycle*2))*.65);
-  if(player.carrying&&(name==='jump'||name==='fall'))ctx.rotate((name==='jump'?-.075:.075)*(left?-1:1));
-  if(name==='roll'&&age>=.14){
+  if(name==='roll'&&age>=.10){
     const radius=anchor*.43;
-    ctx.translate(0,-radius);ctx.rotate(player.rotation??age*cycle/clips.roll.period);
+    ctx.translate(0,-radius);
+    ctx.rotate(player.rotation??age*cycle/clips.roll.period);
     ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor+radius,size,size);
-  }else ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
+  }else{
+    ctx.translate(0,-v.bob);
+    ctx.scale(v.sx*v.turn,v.sy);
+    ctx.rotate(v.lean*(left?-1:1));
+    if(!rig&&name==='idle')ctx.scale(1+.01*Math.sin(age*cycle),1+.02*Math.sin(age*cycle));
+    ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
+  }
   ctx.restore();return true;
 }
 
