@@ -972,6 +972,60 @@ function drawMeadowHamster(ctx, player, skin, name, face, age, pose) {
   ctx.restore();
 }
 
+// Real transparent raster poses extracted from the owner's Animalia reference.
+// 5 columns, 4 rows, 40 px cells, centered at the bottom edge of each cell.
+// The existing layered renderer remains a fallback for customized skins,
+// gesture-specific poses, the developer fox, and image-load failures.
+const referenceFrames = Object.freeze({
+  idle:[0,1], walk:[2,3,4], run:[5,6,7,8],
+  jump:[9,10,11], fall:[12,13], land:[14,15], roll:[16,17,18],
+});
+let hamsterReferenceImage=null;
+function hamsterReference() {
+  if(typeof Image==='undefined')return null;
+  if(!hamsterReferenceImage){
+    hamsterReferenceImage=new Image();
+    hamsterReferenceImage.decoding='async';
+    hamsterReferenceImage.src='assets/hamster-reference.png?v=1';
+  }
+  return hamsterReferenceImage.complete&&hamsterReferenceImage.naturalWidth===200&&hamsterReferenceImage.naturalHeight===160?hamsterReferenceImage:null;
+}
+function drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing){
+  const frames=referenceFrames[name];
+  if(!frames||skin.variant||skin.clothing||skin.hat||skin.accessory||
+    skin.fur!==defaults.fur||skin.cream!==defaults.cream||skin.eyes!==defaults.eyes||
+    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression)return false;
+  const image=hamsterReference();if(!image)return false;
+  const moving=name==='walk'||name==='run';
+  const spec=clips[name];
+  let phase=moving&&rig&&!options.clip?rig.gait:age/spec.period;
+  phase=spec.once?clamp01(phase):((phase%1)+1)%1;
+  const frame=frames[Math.min(frames.length-1,Math.floor(phase*frames.length))];
+  const sx=frame%5*40,sy=Math.floor(frame/5)*40;
+  const size=58,anchor=size*39/40;
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  if(name==='roll'){
+    const radius=anchor/2;
+    ctx.translate(0,-radius);
+    ctx.rotate((player.rotation??age*cycle/spec.period)*(facing===-1?-1:1));
+    ctx.drawImage(image,sx,sy,40,40,-size/2,-anchor+radius,size,size);
+  }else{
+    if(name==='idle')ctx.scale(1+Math.sin(age*cycle/spec.period)*.012,1+Math.sin(age*cycle/spec.period)*.025);
+    if(moving)ctx.translate(0,-(Math.sin(phase*cycle*2)**2)*.8);
+    if(name==='land')ctx.scale(1+(1-phase)*.025,1-(1-phase)*.04);
+    ctx.drawImage(image,sx,sy,40,40,-size/2,-anchor,size,size);
+  }
+  ctx.restore();
+  if(player.carrying){
+    // Keep the collected acorn visible without altering inventory or collision.
+    ctx.save();ctx.lineWidth=1.3;
+    oval(ctx,16,-16,5.2,6.1,'#c57a46',outline,-.22);
+    oval(ctx,15,-19.5,5.7,2.9,'#a06640',outline,-.22);
+    oval(ctx,14,-16.7,1.2,2,'#f2bf77',null,-.22);ctx.restore();
+  }
+  return true;
+}
+
 function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
@@ -987,6 +1041,7 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
+  if(drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing)){ctx.restore();return;}
   // Custom outfits and developer fox retain the complete layered rig.
   if(!isFox && !player.carrying && !skin.clothing && !skin.hat && !skin.accessory && ['walk','run','jump','fall','land','roll'].includes(name)) {
     drawMeadowHamster(ctx,player,skin,name,face,age,pose);ctx.restore();return;
