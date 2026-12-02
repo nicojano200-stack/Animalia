@@ -728,8 +728,8 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
 const cycle = Math.PI * 2;
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const lerp = (from, to, weight) => from + (to - from) * weight;
-const outline = '#633b39';
-const defaults = Object.freeze({fur: '#ffab64', cream: '#ffe1c4', eyes: '#352934', eyeStyle: 'round'});
+const outline = '#65351f';
+const defaults = Object.freeze({fur: '#ffb34f', cream: '#fff0d0', eyes: '#241a17', eyeStyle: 'round'});
 const faceEmotes = {happy: 'happy', sad: 'sad', laughing: 'laugh', crying: 'cry', wow: 'wow', cheer: 'cheer', sleeping: 'closed', love: 'love', angry: 'angry', shock: 'shock'};
 const gestureEmotes = {happy: 'wave', laughing: 'dance', sad: 'sit', crying: 'cry', cheer: 'celebrate', sleeping: 'sleep'};
 const neutral = Object.freeze({height: 1, width: 1, lift: 0, lean: 0, head: 0, left: 0, right: 0, step: 0, stride: 0});
@@ -811,6 +811,11 @@ function resolvePose(player, config, rig, options) {
   const moving = name === 'walk' || name === 'run';
   const gait = moving && rig && !clip ? rig.gait : moving && !clip && player.walk !== undefined ? player.walk / 5 % 1 : progress;
   const target = {...neutral, ...spec.pose(gait * cycle, progress)};
+  if(name==='idle' && !player.carrying){
+    if(emote==='wow'||emote==='shock'){target.height+=.08*Math.sin(age*14);target.left=-.7;target.right=-.8;}
+    if(emote==='love'){target.head=.12*Math.sin(age*5);target.left=-.65;target.right=-.85;}
+    if(emote==='angry'){target.lean=.07*Math.sin(age*20);target.height-=.06;target.width+=.05;}
+  }
   if (player.carrying) Object.assign(target, carryingArms);
   if (rig) {
     const weight = rig.clip === null ? 1 : 1 - Math.exp(-delta * 24);
@@ -841,9 +846,9 @@ function shape(ctx, path, fill, stroke = null) {
 let art;
 function hamsterArt() {
   return art ??= {
-    classicBody: new Path2D('M-13 -5 C-21 -10 -20 -23 -13 -28 Q-2 -35 10 -28 C18 -24 20 -11 13 -5 Q8 -2 0 -3 Q-9 -2 -13 -5 Z'),
-    classicHead: new Path2D('M-19 -1 C-20 -12 -12 -20 0 -20 C12 -20 19 -13 20 -5 Q26 1 20 6 Q13 12 0 10 Q-14 10 -19 3 Z'),
-    classicMuzzle: new Path2D('M-17 0 Q-12 -5 -3 -3 Q5 -7 14 -4 Q23 -3 22 3 Q20 10 4 10 Q-12 10 -17 3 Z'),
+    classicBody: new Path2D('M-13 -5 C-23 -10 -20 -24 -13 -28 Q-2 -35 10 -28 C20 -24 21 -12 14 -5 Q8 -1 0 -3 Q-9 -1 -13 -5 Z'),
+    classicHead: new Path2D('M-22 -1 C-23 -13 -14 -22 -1 -22 C12 -22 21 -15 22 -6 Q29 1 23 7 Q16 13 1 12 Q-15 13 -22 5 Z'),
+    classicMuzzle: new Path2D('M-20 1 Q-15 -7 -5 -5 Q4 -8 14 -6 Q25 -5 25 3 Q23 12 6 12 Q-13 12 -20 5 Z'),
     scarfBand: new Path2D('M-16 -23 Q-2 -17 16 -23 L15 -19 Q0 -13 -15 -19 Z'),
     scarfBow: new Path2D('M0 0 C-12 -13 -21 -9 -18 -2 Q-15 3 -3 3 C-17 4 -18 13 -10 12 Q-5 10 0 4 Z'),
     scarfTail: new Path2D('M-2 1 Q-11 4 -13 13 L-7 10 L-5 14 Q0 8 2 3 Z'),
@@ -908,6 +913,65 @@ function paw(ctx, x, y, angle, fur, cream) {
   ctx.restore();
 }
 
+// Reference-sheet locomotion: low rounded silhouette, four separately animated paws,
+// tiny tail, cream muzzle and belly. Feet remain aligned with the physics anchor.
+function drawMeadowHamster(ctx, player, skin, name, face, age, pose) {
+  const {fur,cream}=skin;
+  const moving=name==='walk'||name==='run';
+  const air=name==='jump'||name==='fall';
+  const phase=moving ? age*cycle/clips[name].period : 0;
+  const stride=name==='run'?6:3.8;
+  const lift=name==='run'?4:2.5;
+  ctx.save();
+  ctx.lineWidth=1.65;ctx.lineJoin='round';ctx.lineCap='round';
+  if(name==='roll'){
+    ctx.translate(0,-17);
+    ctx.rotate((player.rotation??age*cycle/clips.roll.period)*(player.facing===-1?-1:1));
+    oval(ctx,0,0,17.5,16.5,fur,outline);
+    oval(ctx,-5,1,8,12,'#e88c39');
+    oval(ctx,4,0,9.5,13,cream);
+    oval(ctx,-10,-9,4,3.8,fur,outline);
+    oval(ctx,-9.8,-9,2.4,2,'#f38e90');
+    oval(ctx,-7,10,4,2.5,fur,outline);
+    ctx.restore();return;
+  }
+  const squash=name==='land'?pose.height:1;
+  ctx.translate(0,-(moving?Math.abs(Math.sin(phase))*1.25:0));
+  ctx.scale(name==='land'?pose.width:1,squash);
+  if(air)ctx.rotate(name==='jump'?-.13:.12);
+  function foot(x,offset,back){
+    const a=phase+offset;
+    const dx=moving?Math.sin(a)*stride:air?(x<0?-3:3):0;
+    const dy=moving?Math.max(0,Math.cos(a))*lift:air?2:0;
+    oval(ctx,x+dx,-3-dy-(back?2:0),5.5,3.25,back?'#dc883d':cream,outline,.1);
+  }
+  foot(-12,Math.PI,true);foot(13,0,true);
+  oval(ctx,-23,-13,4.8,4.2,fur,outline,-.2);
+  oval(ctx,-7,-17,20,14,fur,outline,-.08);
+  oval(ctx,-11,-11,15,7,'#e78a38',null,-.05);
+  oval(ctx,2,-10,15,7,cream);
+  oval(ctx,-12,-24,7,6,'#ffcd80',null,-.12);
+  oval(ctx,2,-31,6.2,6.9,fur,outline,-.26);
+  oval(ctx,2,-31,4,4.5,'#f38e90',null,-.26);
+  oval(ctx,16,-32,5.7,6.2,fur,outline,.18);
+  oval(ctx,16,-32,3.5,3.8,'#f38e90',null,.18);
+  ctx.save();ctx.translate(9,-20);ctx.scale(.82,.82);
+  shape(ctx,hamsterArt().classicHead,fur,outline);
+  shape(ctx,hamsterArt().classicMuzzle,cream);
+  oval(ctx,-8,-14,7,1.6,'#fff0c28c',null,-.13);
+  oval(ctx,-8,1,4.7,2.4,'#f5a1a1');
+  eye(ctx,5,-6,3.5,skin.eyes,face,false);
+  shape(ctx,hamsterArt().nose,'#8a4b42');
+  ctx.beginPath();ctx.moveTo(8,0);ctx.quadraticCurveTo(11,5,15,2);
+  ctx.strokeStyle=outline;ctx.lineWidth=1.2;ctx.stroke();
+  if(['wow','shock','surprised'].includes(face))oval(ctx,13,4,2.3,3,outline);
+  if(face==='laugh'||face==='cheer'){oval(ctx,13,4,4,3,outline);oval(ctx,13,5,2.2,1.2,'#f78f99');}
+  if(face==='cry'){oval(ctx,4,1+age*15%6,1.9,3,'#74d3f2');}
+  ctx.restore();
+  foot(-13,0,false);foot(14,Math.PI,false);
+  ctx.restore();
+}
+
 function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
@@ -923,6 +987,10 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
+  // Custom outfits and developer fox retain the complete layered rig.
+  if(!isFox && !player.carrying && !skin.clothing && !skin.hat && !skin.accessory && ['walk','run','jump','fall','land','roll'].includes(name)) {
+    drawMeadowHamster(ctx,player,skin,name,face,age,pose);ctx.restore();return;
+  }
   if (name === 'roll') {
     // Fit the complete outfit around a fixed roll pivot, independent of the preceding pose.
     ctx.translate(0,-20.5);
@@ -953,14 +1021,9 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerCape,skin.clothing.color,outline);
   shape(ctx,isFox ? paths.body : paths.classicBody,fur,outline);
   shape(ctx,paths.bodyShade,'#6b333021');
-  oval(ctx,2,-13,10,8.4,cream);
+  oval(ctx,3,-12.5,12,9.5,cream);
   if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerMantle,skin.clothing.accent,outline);
   else if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
-  if(!isFox && !skin.clothing){
-    ctx.save();ctx.translate(-14,-22);ctx.rotate(name==='roll'?0:Math.sin(age*7)*.075-pose.lean*.4);
-    shape(ctx,paths.scarfTail,'#d74b3b',outline);shape(ctx,paths.scarfBow,'#ed5544',outline);oval(ctx,-2,1,3.8,3.7,'#ef6950',outline);ctx.restore();
-    shape(ctx,paths.scarfBand,'#d94838',outline);
-  }
   if (player.carrying) {
     oval(ctx,5,-16,6,7,'#c57a46',outline,-.22);
     oval(ctx,4,-20,6.6,3.3,'#a06640',outline,-.22);
@@ -997,19 +1060,19 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     shape(ctx,paths.foxMask,cream);
     shape(ctx,paths.foxFringe,'#5bd9ee',outline);
   } else {
-    oval(ctx,-12,-15,6.3,6.6,fur,outline,-.24);
-    oval(ctx,-12,-15,4.1,4.4,'#f38e90',null,-.24);
-    oval(ctx,10,-17,6.1,5.8,fur,outline,.17);
-    oval(ctx,10,-17,3.8,3.6,'#f38e90',null,.17);
+    oval(ctx,-14,-17,7.5,8,fur,outline,-.24);
+    oval(ctx,-14,-17,5.1,5.5,'#f38e90',null,-.24);
+    oval(ctx,11,-19,6.9,7,fur,outline,.17);
+    oval(ctx,11,-19,4.5,4.7,'#f38e90',null,.17);
     shape(ctx,paths.classicHead,fur,outline);
     shape(ctx,paths.classicMuzzle,cream);
     oval(ctx,-8,-15,6,1.3,'#fff4d988',null,-.17);
   }
-  oval(ctx,-10,1,3.7,1.65,'#ec987d');
-  oval(ctx,14,0,2.7,1.4,'#ec987d');
+  oval(ctx,-10,1,4.7,2.5,'#f4a0a0');
+  oval(ctx,18,0,3.1,1.8,'#f4a0a0');
   shape(ctx,paths.brow,fur,'#70443c80');
-  eye(ctx,isFox?-7:1,-5,isFox?3.55:2.4,skin.eyes,face,skin.eyeStyle === 'narrow');
-  eye(ctx,isFox?8:13,-6,isFox?3.9:2.1,skin.eyes,face,skin.eyeStyle === 'narrow');
+  eye(ctx,isFox?-7:0,-6,isFox?3.55:3.45,skin.eyes,face,skin.eyeStyle === 'narrow');
+  eye(ctx,isFox?8:15,-7,isFox?3.9:3.1,skin.eyes,face,skin.eyeStyle === 'narrow');
   shape(ctx,isFox ? paths.foxNose : paths.nose,isFox ? '#28364e' : '#86494b');
   ctx.beginPath();
   ctx.moveTo(6,0);
