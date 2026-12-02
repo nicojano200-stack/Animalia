@@ -1,7 +1,7 @@
 import {createTutorial,advanceTutorial,advanceReveal,revealPose,advanceTerrain,buildWallDemo,wallDemoFrame,advanceWallLesson} from './tutorial.js';
 import {loadFarm,saveFarm,farmAction,farmStage,farmRemaining,farmClock,SHOP_ITEMS,RESOURCE_ITEMS,DECOR_ITEMS,decorAvailable,createFarmUI,onboardingLevel,onboardingDone,canEnterOnboarding,completeOnboardingLesson} from './economy.js';
 import {config,STEP,DEFAULT_CONFIG} from './config.js';
-import {createHamsterRig,drawHamsterRig} from './hamster.js?v=8';
+import {createHamsterRig,drawHamsterRig} from './hamster.js?v=9';
 import {localDeveloperSkin,DEVELOPER_CHARACTER_SKIN} from './local-character.js';
 import {createInput,emptyInput} from './input.js';
 import {spawnPlayer,updatePlayer} from './player.js';
@@ -12,7 +12,7 @@ import {makeBubble,makeEmoteBubble,tickBubble,drawWorldSpeech} from './bubbles.j
 import {createBackground} from './background.js';
 import {createShaman,previewObject,canPlace,placeObject,updateShaman,worldFor,TOOLS} from './shaman.js';
 import {createCamera,resizeCamera,updateCamera,screenToWorld} from './camera.js';
-import {createUI} from './ui.js?v=8';
+import {createUI} from './ui.js?v=9';
 import {EMOTES,loadEmoteImages} from './emotes.js';
 import {createAudio} from './audio.js';
 import {burst,updateParticles,drawParticles} from './particles.js';
