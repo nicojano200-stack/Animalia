@@ -1,6 +1,6 @@
 import {farmStage,onboardingDone} from './economy.js';
 import {TERRAIN_TASKS,wallDemoFrame,mentorCue,buildMentorDemo} from './tutorial.js';
-import {drawHamsterRig} from './hamster.js?v=7';
+import {drawHamsterRig} from './hamster.js?v=8';
 import {DEVELOPER_CHARACTER_SKIN} from './local-character.js';
 import {TOOLS} from './shaman.js';
 import {EMOTES,emoteAsset} from './emotes.js';
@@ -38,7 +38,7 @@ export function createUI(actions){const $=id=>document.getElementById(id);let to
     // Fit the entire sprite, including ears and tail, into the HiDPI portrait.
     const fit=Math.min(canvas.width/102,canvas.height/102);
     ctx.scale(fit,fit);
-    drawHamsterRig(ctx,{x:canvas.width/(2*fit),y:(canvas.height-5)/fit,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,time:now/1000,clip});ctx.restore();
+    drawHamsterRig(ctx,{x:canvas.width/(2*fit),y:(canvas.height-5)/fit,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,talking:clip==='wave',time:now/1000,clip});ctx.restore();
   }
   bind('mentorReplay',()=>{mentorId='';if(mentorState)updateMentor(mentorState);});
   function updateMentor(s){
