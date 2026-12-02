@@ -44,3 +44,26 @@ After selling the five tutorial carrots, players enter their own initially empty
 
 ### Continuous onboarding
 New players start at Tutorial 01. Only the current lesson is accessible until all four are completed; completing a lesson saves the next checkpoint. The fifth carrot sale unlocks Home automatically, and future sessions start there. Previously completed farming saves migrate to Home without losing items. Tutorial replay and garden travel are available after onboarding.
+
+## Hamster character preview
+
+Run `python -m http.server 8765` from the repository and open
+`http://localhost:8765/src/hamster-preview.html`. Review the idle, walking,
+running, jumping, falling, landing, sitting, sleeping, dancing, wall sliding,
+wall jumping, celebrating, crying, and waving clips. Roll and vine hang are
+also available. Use Replay to restart a one-shot clip, and Show collision box
+to compare any outfit or pose with the actual player rectangle.
+
+Open `http://localhost:8765/` for the real movement and tutorial flow. Try
+the emote shortcuts while standing still to see gestures (1 wave, 2 sit,
+3 dance, 4 cry, 6 celebrate, 7 sleep). Movement takes priority over gestures.
+The player's existing earned outfits, hats and fur colors are applied to the
+new renderer using the saved item IDs.
+
+The Canvas rig in `src/hamster.js` uses a feet-centered origin and shared pose
+channels for the head, body, eyes, cheeks and paws. Fur and eye colors are
+palette values. Clothing and accessories attach to the body; hats and
+expressions follow the head. Eye styles, expression presets and the pendant
+are available in the preview. Equipping those additions in the shop awaits a
+future inventory update. The renderer reads the existing physics state and
+keeps its animation clock and pose separate from simulation and replays.

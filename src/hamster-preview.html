@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hamster preview · Animalia</title>
+<style>
+  :root { color-scheme: light; background: #f8f0e1; color: #3d2c36; font: 16px system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  a { color: #603b5d; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 1rem; background: #e1eac9; }
+  fieldset { margin: 1rem 0; padding: 1rem; border: 1px solid #ad8e86; border-radius: 1rem; }
+  .fields { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+  label { display: inline-flex; align-items: center; gap: .4rem; }
+  select, button { font: inherit; color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <a href="../index.html">Back to Animalia</a>
+  <h1>Hamster preview</h1>
+  <canvas id="stage" width="640" height="300" role="img" aria-label="Animated hamster at enlarged and gameplay scale"></canvas>
+  <fieldset>
+    <legend>Pose and scale</legend>
+    <div class="fields">
+      <label>Animation <select id="clip"></select></label>
+      <button id="pause" type="button">Pause</button>
+      <button id="replay" type="button">Replay</button>
+      <label><input id="mirror" type="checkbox"> Face left</label>
+      <label><input id="hitbox" type="checkbox"> Show collision box</label>
+      <label><input id="carry" type="checkbox"> Carry acorn</label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Appearance</legend>
+    <div class="fields">
+      <label>Fur <input id="fur" type="color" value="#e9a254"></label>
+      <label>Eyes <input id="eyes" type="color" value="#352934"></label>
+      <label>Eye shape <select id="eyeStyle"><option>round</option><option>narrow</option></select></label>
+      <label>Expression <select id="expression"><option value="">Default</option><option>happy</option><option>sad</option><option>surprised</option><option>angry</option><option>closed</option></select></label>
+      <label>Clothing <select id="clothing"><option value="">None</option></select></label>
+      <label>Hat <select id="hat"><option value="">None</option></select></label>
+      <label><input id="accessory" type="checkbox"> Pendant</label>
+    </div>
+  </fieldset>
+  <p>For movement, wall contacts, and landing transitions, open the game and play the tutorials. The green stage shows the same renderer at 3× and 1× world scale.</p>
+</main>
+<script type="module" src="./hamster-preview.js"></script>
+</body>
+</html>
