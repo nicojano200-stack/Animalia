@@ -1027,13 +1027,13 @@ function drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,fac
 }
 
 // Original supplied player artwork: independent left/right rows and a carry row.
-// 48px cells; transparent art is anchored at the feet (44px from cell top).
+// 96px cells retain the sharper supplied image at near-original resolution; feet at 88px.
 const playerSpriteRows=Object.freeze({idle:[0,1,8],walk:[2,3,8],run:[2,3,8],jump:[4,5,7],fall:[4,5,7],land:[6,7,4],roll:[8,9,6]});
 let playerSpriteImage=null;
 function playerSpriteAtlas(){
   if(typeof Image==='undefined')return null;
-  if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src='assets/hamster-player-sheet.svg?v=2';}
-  return playerSpriteImage.complete&&playerSpriteImage.naturalWidth===384&&playerSpriteImage.naturalHeight===528?playerSpriteImage:null;
+  if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src='assets/hamster-player-hd.svg?v=3';}
+  return playerSpriteImage.complete&&playerSpriteImage.naturalWidth===768&&playerSpriteImage.naturalHeight===1056?playerSpriteImage:null;
 }
 function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const rows=playerSpriteRows[name];
@@ -1044,7 +1044,7 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const left=facing===-1;
   let row=rows[left?1:0],frame=0,count=rows[2],phase=0;
   const rate=name==='walk'?10:name==='run'?16:12;
-  const unit=48,size=62,anchor=size*44/unit;
+  const unit=96,size=72,anchor=size*88/unit;
   const wrap=v=>((v%1)+1)%1;
   const moving=name==='walk'||name==='run';
   if(player.carrying&&name!=='roll'){
@@ -1052,7 +1052,7 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   }else if(name==='roll'){
     // Entry pose, then loop only the three tightly tucked ball frames.
     if(age<.085)frame=0;
-    else if(age<.14)frame=left?1:1;
+    else if(age<.14)frame=1;
     else frame=(left?1:2)+Math.floor((age-.14)*16)%3;
   }else if(name==='jump'){
     phase=clamp01(age/clips.jump.period);frame=Math.min(3,Math.floor(phase*4));
