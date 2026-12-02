@@ -14,6 +14,8 @@ const stridePose = (phase, intensity) => {
     lift: Math.abs(swing) * 1.2 * intensity, lean: .08 * intensity,
     left: swing * .28 * intensity, right: -swing * .36 * intensity};
 };
+const tuckedRoll = Object.freeze({left: .45, right: .45});
+const carryingArms = Object.freeze({left: -.7, right: -1.2});
 const clips = {
   idle: {period: 2.65, pose: phase => ({height: 1 + Math.sin(phase) * .035, width: 1 - Math.sin(phase) * .018})},
   walk: {period: .64, pose: phase => stridePose(phase, .61)},
@@ -28,9 +30,9 @@ const clips = {
   wallJump: {period: .23, once: true, pose: (_, progress) => ({height: 1.15-.08*progress, lean: .25, head: -.16, stride: -8, step: 5, left: -.55, right: -1.85})},
   celebrate: {period: .65, face: 'happy', pose: phase => ({lift: 5*Math.max(0, Math.sin(phase)), height: 1+.07*Math.sin(phase), left: -2.45, right: -2.55, step: 2})},
   cry: {period: .57, face: 'sad', pose: phase => ({height: .85+.04*Math.sin(phase), width: 1.07, head: .10, left: -.55, right: -1})},
-  wave: {period: .51, face: 'happy', pose: phase => ({right: -2.3+.45*Math.sin(phase), head: -.08, height: 1+.02*Math.sin(phase)})},
-  roll: {period: .38, face: 'closed', pose: () => ({height: .82, width: .92, left: .45, right: .45})},
-  vine: {period: .46, pose: phase => ({height: 1.11, stride: 3, step: Math.sin(phase)*3, left: -2.45, right: -2.65})},
+  wave: {period: .51, face: 'happy', pose: phase => ({right: -1.65+.5*Math.sin(phase), head: -.08, height: 1+.02*Math.sin(phase)})},
+  roll: {period: .38, face: 'closed', pose: () => tuckedRoll},
+  vine: {period: .46, pose: phase => ({stride: 3, step: Math.sin(phase)*3})},
 };
 export const HAMSTER_ANIMATIONS = Object.freeze(Object.keys(clips));
 
@@ -84,13 +86,13 @@ function resolvePose(player, config, rig, options) {
   const moving = name === 'walk' || name === 'run';
   const gait = moving && rig && !clip ? rig.gait : moving && !clip && player.walk !== undefined ? player.walk / 5 % 1 : progress;
   const target = {...neutral, ...spec.pose(gait * cycle, progress)};
-  if (player.carrying) Object.assign(target, {left: -.7, right: -1.2});
+  if (player.carrying) Object.assign(target, carryingArms);
   if (rig) {
     const weight = rig.clip === null ? 1 : 1 - Math.exp(-delta * 37);
     for (const key of Object.keys(neutral)) rig.pose[key] = lerp(rig.pose[key], target[key], weight);
     rig.clip = name;
   }
-  return {name, pose: rig?.pose || target, face: spec.face || faceEmotes[emote] || options.skin?.expression || (name === 'idle' && age % 4.4 > 4.27 ? 'closed' : null), age};
+  return {name, pose: rig?.pose || target, face: options.skin?.expression || spec.face || faceEmotes[emote] || (name === 'idle' && age % 4.4 > 4.27 ? 'closed' : null), age};
 }
 
 function oval(ctx, x, y, w, h, fill, line = null, rotation = 0) {
@@ -163,6 +165,8 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const skin = {...defaults, ...options.skin};
   const {fur, cream} = skin;
   const paths = hamsterArt();
+  const waving = name === 'wave';
+  const gripping = name === 'vine';
   const facing = player.wallSliding ? player.wallSide || player.facing : player.facing;
   ctx.save();
   ctx.translate(player.x, player.y);
@@ -170,21 +174,25 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
-  ctx.translate(name === 'wallSlide' ? -3 : 0,-pose.lift);
   if (name === 'roll') {
-    ctx.translate(0,-19);
+    // Fit the complete outfit around a fixed roll pivot, independent of the preceding pose.
+    ctx.translate(0,-20.5);
     ctx.rotate((player.rotation ?? age * cycle / clips.roll.period) * (facing === -1 ? -1 : 1));
-    ctx.translate(0,19);
+    ctx.scale(.70,.56);
+    ctx.translate(0,29);
   } else {
+    ctx.translate(name === 'wallSlide' ? -3 : 0,-pose.lift);
     ctx.rotate(pose.lean);
+    ctx.scale(pose.width,pose.height);
   }
-  ctx.scale(pose.width,pose.height);
   ctx.lineWidth = 1.55;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   oval(ctx,-15,-13,5.1,4.3,fur,outline,-.35);
-  oval(ctx,-9+pose.stride,-3.5-Math.max(0,pose.step),5.9,2.8,cream,outline,.05);
-  oval(ctx,9-pose.stride,-3.5-Math.max(0,-pose.step),6.1,2.8,cream,outline,-.08);
+  const stride = name === 'roll' ? 0 : pose.stride;
+  const step = name === 'roll' ? 0 : pose.step;
+  oval(ctx,-9+stride,-3.5-Math.max(0,step),5.9,2.8,cream,outline,.05);
+  oval(ctx,9-stride,-3.5-Math.max(0,-step),6.1,2.8,cream,outline,-.08);
   shape(ctx,paths.body,fur,outline);
   shape(ctx,paths.bodyShade,'#6b333021');
   oval(ctx,2,-13,10,8.4,cream);
@@ -194,8 +202,11 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,4,-20,6.6,3.3,'#a06640',outline,-.22);
     oval(ctx,3.6,-17,1.6,2.5,'#f2bf77',null,-.22);
   }
-  paw(ctx,-12,-16,-pose.left,fur,cream);
-  paw(ctx,12,-17,pose.right,fur,cream);
+  if (!gripping) {
+    const arms = name === 'roll' ? (player.carrying ? carryingArms : tuckedRoll) : pose;
+    paw(ctx,-12,-16,-arms.left,fur,cream);
+    if (!waving) paw(ctx,12,-17,arms.right,fur,cream);
+  }
   if (skin.accessory) {
     oval(ctx,3,-17,3,3,skin.accessory.color,outline);
     oval(ctx,2.4,-17.7,.85,.85,'#fff4dc');
@@ -203,7 +214,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
 
   ctx.save();
   ctx.translate(0,-28);
-  ctx.rotate(pose.head);
+  if (name !== 'roll') ctx.rotate(pose.head);
   oval(ctx,-12,-14,6.25,6.6,fur,outline,-.24);
   oval(ctx,-12,-14,3.6,4,'#eb997e',null,-.24);
   oval(ctx,10,-16,6.35,6.15,fur,outline,.17);
@@ -242,5 +253,11 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     ctx.restore();
   }
   ctx.restore();
+  if (waving) paw(ctx,14,-22,pose.right,fur,cream);
+  if (gripping) {
+    // Foreground paws reach the vine endpoint at about 32 world units above the feet.
+    paw(ctx,-7,-24,-2.7,fur,cream);
+    paw(ctx,7,-24,2.7,fur,cream);
+  }
   ctx.restore();
 }

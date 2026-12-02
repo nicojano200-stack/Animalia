@@ -97,6 +97,19 @@ with sync_playwright() as p:
           throw Error('Blank frame for ' + clip);
         }
       }
+      // A spin must fit above the feet pivot, even with all layers equipped.
+      for (const facing of [-1, 1]) {
+        for (let frame = 0; frame < 32; frame++) {
+          ctx.clearRect(0, 0, 128, 128);
+          const sample = Object.freeze({...player, facing, rolling: true, carrying: true,
+            rotation: frame * Math.PI / 16});
+          drawHamsterRig(ctx, sample, config, rig, {dt: 1/60, skin});
+          const belowFeet = ctx.getImageData(0, player.y + 1, 128, 128 - player.y - 1).data;
+          if (belowFeet.some((alpha, index) => index % 4 === 3 && alpha >= 128)) {
+            throw Error('Opaque roll art crossed the floor at frame ' + frame);
+          }
+        }
+      }
     }''')
-    print('PASS: 16 hamster clips, layered rendering, and stable collision bounds')
+    print('PASS: 16 hamster clips, layered rendering, stable collision bounds, and grounded rolls')
     print('PASS: browser intro/Next, Space disabled, walk and jump tasks, cinematic reveals, food delivery, Tutorial 02 transition, reset, chat, emotes, onboarding mode lock, tuning, mobile layout.');browser.close()
