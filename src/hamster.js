@@ -393,7 +393,40 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   ctx.restore();return true;
 }
 
-// Image-only tutorial mentor, deliberately separate from the player and owner skin.
+// Dedicated 16-frame teacher loop. It is presentation only, not a gameplay state.
+let teacherFoxImage=null;
+function loadTeacherFox(){
+  if(typeof Image==='undefined')return null;
+  if(!teacherFoxImage){
+    const image=teacherFoxImage=new Image();
+    image.decoding='async';
+    const fallback='assets/dev-fox-teacher.svg?v=8';
+    let triedFallback=!globalThis.ANIMALIA_FOX_TEACHER_ATLAS;
+    image.onerror=()=>{if(!triedFallback){triedFallback=true;image.src=fallback;}};
+    image.src=globalThis.ANIMALIA_FOX_TEACHER_ATLAS||fallback;
+  }
+  return teacherFoxImage;
+}
+loadTeacherFox();
+function drawTeacherFox(ctx,age,talking){
+  const image=loadTeacherFox();
+  if(!image||!image.complete||image.naturalWidth!==1024||image.naturalHeight!==256)return false;
+  const t=Math.max(0,age||0);
+  // 16 authored mouth/eye/gesture poses at 12fps; continuous breathing at display FPS.
+  const frame=talking?Math.floor(t*12)%16:0;
+  const unit=128,size=88,anchor=size*117/unit;
+  const breath=Math.sin(t*cycle/2.1);
+  const gesture=talking?Math.sin(t*cycle*.75):0;
+  ctx.save();
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.rotate(.012*gesture);
+  ctx.scale(1-.009*breath,1+.018*breath);
+  ctx.drawImage(image,(frame%8)*unit,Math.floor(frame/8)*unit,unit,unit,-size/2,-anchor,size,size);
+  ctx.restore();
+  return true;
+}
+
+// Image-only tutorial mentor, also available to the explicitly enabled local owner.
 const guideFoxRows=Object.freeze({
   idle:[0,8,10],walk:[1,8,12],run:[2,8,16],jump:[3,6,16],
   fall:[4,4,10],land:[5,4,16],sit:[6,4,8],sleep:[7,4,6],
@@ -460,7 +493,11 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
-  if(isFox&&options.guide===true&&drawGuideFox(ctx,player,name,age,options,config)){ctx.restore();return;}
+  if(isFox&&(options.guide===true||options.ownerAppearance===true)){
+    const talking=options.talking===true&&(name==='idle'||name==='wave');
+    if((talking||name==='idle')&&drawTeacherFox(ctx,age,talking)){ctx.restore();return;}
+    if(drawGuideFox(ctx,player,name,age,options,config)){ctx.restore();return;}
+  }
   if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
   if(drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing)){ctx.restore();return;}
   // Custom outfits and developer fox retain the complete layered rig.
