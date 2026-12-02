@@ -301,6 +301,59 @@ function drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,fac
   return true;
 }
 
+// Original supplied player artwork: independent left/right rows and a carry row.
+// 48px cells; transparent art is anchored at the feet (44px from cell top).
+const playerSpriteRows=Object.freeze({idle:[0,1,8],walk:[2,3,8],run:[2,3,8],jump:[4,5,7],fall:[4,5,7],land:[6,7,4],roll:[8,9,6]});
+let playerSpriteImage=null;
+function playerSpriteAtlas(){
+  if(typeof Image==='undefined')return null;
+  if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src='assets/hamster-player-sheet.svg?v=2';}
+  return playerSpriteImage.complete&&playerSpriteImage.naturalWidth===384&&playerSpriteImage.naturalHeight===528?playerSpriteImage:null;
+}
+function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
+  const rows=playerSpriteRows[name];
+  if(!rows||skin.variant||skin.clothing||skin.hat||skin.accessory||
+    skin.fur!==defaults.fur||skin.cream!==defaults.cream||skin.eyes!==defaults.eyes||
+    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression)return false;
+  const image=playerSpriteAtlas();if(!image)return false;
+  const left=facing===-1;
+  let row=rows[left?1:0],frame=0,count=rows[2],phase=0;
+  const rate=name==='walk'?10:name==='run'?16:12;
+  const unit=48,size=62,anchor=size*44/unit;
+  const wrap=v=>((v%1)+1)%1;
+  const moving=name==='walk'||name==='run';
+  if(player.carrying&&name!=='roll'){
+    row=10;count=8;frame=Math.floor(Math.max(0,age)*(moving?rate:12))%count;
+  }else if(name==='roll'){
+    // Entry pose, then loop only the three tightly tucked ball frames.
+    if(age<.085)frame=0;
+    else if(age<.14)frame=left?1:1;
+    else frame=(left?1:2)+Math.floor((age-.14)*16)%3;
+  }else if(name==='jump'){
+    phase=clamp01(age/clips.jump.period);frame=Math.min(3,Math.floor(phase*4));
+  }else if(name==='fall'){
+    phase=clamp01(Math.abs(player.vy||0)/650);frame=4+Math.min(2,Math.floor(phase*3));
+  }else if(name==='land'){
+    phase=clamp01(age/clips.land.period);frame=Math.min(count-1,Math.floor(phase*count));
+  }else{
+    phase=moving&&rig&&!options.clip?wrap(rig.gait):wrap(age*rate/count);
+    frame=Math.floor(phase*count);
+  }
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  // Outer rig already mirrors left; directional rows are authored facing left.
+  // The carry row is right-facing only, so retain the outer mirror for that row.
+  if(left&&row!==10)ctx.scale(-1,1);
+  if(name==='idle')ctx.scale(1+Math.sin(age*cycle/2.65)*.008,1+Math.sin(age*cycle/2.65)*.015);
+  if(moving)ctx.translate(0,-Math.abs(Math.sin(phase*cycle*2))*.65);
+  if(player.carrying&&(name==='jump'||name==='fall'))ctx.rotate((name==='jump'?-.075:.075)*(left?-1:1));
+  if(name==='roll'&&age>=.14){
+    const radius=anchor*.43;
+    ctx.translate(0,-radius);ctx.rotate(player.rotation??age*cycle/clips.roll.period);
+    ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor+radius,size,size);
+  }else ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
+  ctx.restore();return true;
+}
+
 export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
@@ -316,6 +369,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
+  if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
   if(drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing)){ctx.restore();return;}
   // Custom outfits and developer fox retain the complete layered rig.
   if(!isFox && !player.carrying && !skin.clothing && !skin.hat && !skin.accessory && ['walk','run','jump','fall','land','roll'].includes(name)) {
