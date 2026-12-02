@@ -729,14 +729,14 @@ const cycle = Math.PI * 2;
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const lerp = (from, to, weight) => from + (to - from) * weight;
 const outline = '#633b39';
-const defaults = Object.freeze({fur: '#e9a254', cream: '#ffdfab', eyes: '#352934', eyeStyle: 'round'});
-const faceEmotes = {happy: 'happy', sad: 'sad', laughing: 'happy', crying: 'sad', wow: 'surprised', cheer: 'happy', sleeping: 'closed', love: 'happy', angry: 'angry', shock: 'surprised'};
+const defaults = Object.freeze({fur: '#ffab64', cream: '#ffe1c4', eyes: '#352934', eyeStyle: 'round'});
+const faceEmotes = {happy: 'happy', sad: 'sad', laughing: 'laugh', crying: 'cry', wow: 'wow', cheer: 'cheer', sleeping: 'closed', love: 'love', angry: 'angry', shock: 'shock'};
 const gestureEmotes = {happy: 'wave', laughing: 'dance', sad: 'sit', crying: 'cry', cheer: 'celebrate', sleeping: 'sleep'};
 const neutral = Object.freeze({height: 1, width: 1, lift: 0, lean: 0, head: 0, left: 0, right: 0, step: 0, stride: 0});
 const stridePose = (phase, intensity) => {
   const swing = Math.sin(phase);
   return {stride: swing * 5 * intensity, step: Math.cos(phase) * 4 * intensity,
-    lift: Math.abs(swing) * 1.2 * intensity, lean: .08 * intensity,
+    lift: (1-Math.cos(phase*2))*.85*intensity, lean: .10 * intensity, height:1-.035*Math.cos(phase*2)*intensity, width:1+.025*Math.cos(phase*2)*intensity, head:.035*Math.sin(phase),
     left: swing * .28 * intensity, right: -swing * .36 * intensity};
 };
 const tuckedRoll = Object.freeze({left: .45, right: .45});
@@ -772,7 +772,7 @@ function physicsClip(player, speed, rig, config, dt) {
     rig.ground = player.onGround;
   }
   if (player.rolling) return 'roll';
-  if (player.vineId) return 'vine';
+  if (player.vineId != null) return 'vine';
   if (player.wallSliding) return 'wallSlide';
   if (!player.onGround) {
     if (player.vy < 0 && player.wallLock > 0 && !player.vineDetached) return 'wallJump';
@@ -797,7 +797,7 @@ function resolvePose(player, config, rig, options) {
   if (rig) {
     rig.time += delta;
     rig.age = rig.clip === name ? rig.age + delta : 0;
-    rig.gait = (rig.gait + delta * Math.max(1, Math.min(4.2, speed/128 || 1))) % 1;
+    rig.gait = (rig.gait + delta * Math.max(.65, Math.min(3.3, speed/105 || 1))) % 1;
     age = name === 'idle' ? rig.time : rig.age;
   } else if (!clip && spec.once) {
     // Replay samples have no animator. Their vertical speed or squash supplies progress.
@@ -813,11 +813,11 @@ function resolvePose(player, config, rig, options) {
   const target = {...neutral, ...spec.pose(gait * cycle, progress)};
   if (player.carrying) Object.assign(target, carryingArms);
   if (rig) {
-    const weight = rig.clip === null ? 1 : 1 - Math.exp(-delta * 37);
+    const weight = rig.clip === null ? 1 : 1 - Math.exp(-delta * 24);
     for (const key of Object.keys(neutral)) rig.pose[key] = lerp(rig.pose[key], target[key], weight);
     rig.clip = name;
   }
-  return {name, pose: rig?.pose || target, face: options.skin?.expression || spec.face || faceEmotes[emote] || (name === 'idle' && age % 4.4 > 4.27 ? 'closed' : null), age};
+  return {name, pose: rig?.pose || target, face: options.skin?.expression || faceEmotes[emote] || spec.face || (name === 'idle' && age % 4.4 > 4.27 ? 'closed' : null), age};
 }
 
 function oval(ctx, x, y, w, h, fill, line = null, rotation = 0) {
@@ -841,6 +841,13 @@ function shape(ctx, path, fill, stroke = null) {
 let art;
 function hamsterArt() {
   return art ??= {
+    classicBody: new Path2D('M-13 -5 C-21 -10 -20 -23 -13 -28 Q-2 -35 10 -28 C18 -24 20 -11 13 -5 Q8 -2 0 -3 Q-9 -2 -13 -5 Z'),
+    classicHead: new Path2D('M-19 -1 C-20 -12 -12 -20 0 -20 C12 -20 19 -13 20 -5 Q26 1 20 6 Q13 12 0 10 Q-14 10 -19 3 Z'),
+    classicMuzzle: new Path2D('M-17 0 Q-12 -5 -3 -3 Q5 -7 14 -4 Q23 -3 22 3 Q20 10 4 10 Q-12 10 -17 3 Z'),
+    scarfBand: new Path2D('M-16 -23 Q-2 -17 16 -23 L15 -19 Q0 -13 -15 -19 Z'),
+    scarfBow: new Path2D('M0 0 C-12 -13 -21 -9 -18 -2 Q-15 3 -3 3 C-17 4 -18 13 -10 12 Q-5 10 0 4 Z'),
+    scarfTail: new Path2D('M-2 1 Q-11 4 -13 13 L-7 10 L-5 14 Q0 8 2 3 Z'),
+    heartEye: new Path2D('M0 4 C-2 1 -6 -1 -4 -4 Q-2 -6 0 -3 Q2 -6 4 -4 C6 -1 2 1 0 4 Z'),
     body: new Path2D('M-15 -8 C-20 -13 -17 -28 -10 -32 Q0 -38 11 -32 C18 -29 20 -16 15 -8 Q11 -3 0 -3 Q-9 -3 -15 -8 Z'),
     head: new Path2D('M-17 -2 C-20 -11 -13 -18 -5 -19 Q4 -21 11 -17 C17 -14 20 -8 18 -3 Q22 1 17 5 Q12 10 3 9 Q-3 12 -9 8 Q-19 8 -19 2 Z'),
     bodyShade: new Path2D('M-15 -9 Q-19 -15 -14 -26 Q-15 -12 -4 -6 Q-12 -5 -15 -9 Z'),
@@ -870,10 +877,12 @@ function hamsterArt() {
   };
 }
 function eye(ctx, x, y, size, color, face, narrow) {
-  if (face === 'closed' || face === 'happy') {
+  if(face==='love'){ctx.save();ctx.translate(x,y);ctx.scale(.8,.8);shape(ctx,hamsterArt().heartEye,'#ef5978');ctx.restore();return;}
+  if(face==='shock'){oval(ctx,x,y,size+1,5.4,'#fff9ef',outline);oval(ctx,x,y,1.7,2.2,color);return;}
+  if (['closed','happy','laugh','cheer','cry'].includes(face)) {
     ctx.beginPath();
     ctx.moveTo(x-size, y);
-    ctx.quadraticCurveTo(x, y+(face === 'happy' ? -4 : 3), x+size, y);
+    ctx.quadraticCurveTo(x, y+(face === 'closed' ? 3 : -4), x+size, y);
     ctx.strokeStyle = color;
     ctx.stroke();
     return;
@@ -885,7 +894,7 @@ function eye(ctx, x, y, size, color, face, narrow) {
     ctx.strokeStyle = outline;
     ctx.stroke();
   }
-  oval(ctx,x,y,narrow ? size*.78 : size,face === 'surprised' ? 5.1 : 4.3,color);
+  oval(ctx,x,y,narrow ? size*.78 : size,face === 'surprised' || face === 'wow' ? 5.1 : 4.3,color);
   oval(ctx,x-.85,y-1.35,1.15,1.28,'#fff7e5');
   oval(ctx,x+.75,y+1.5,.52,.55,'#ffd8ae');
 }
@@ -918,7 +927,7 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     // Fit the complete outfit around a fixed roll pivot, independent of the preceding pose.
     ctx.translate(0,-20.5);
     ctx.rotate((player.rotation ?? age * cycle / clips.roll.period) * (facing === -1 ? -1 : 1));
-    ctx.scale(isFox ? .57 : .70,isFox ? .49 : .56);
+    ctx.scale(isFox ? .57 : .61,isFox ? .49 : .49);
     ctx.translate(0,29);
   } else {
     ctx.translate(name === 'wallSlide' ? -3 : 0,-pose.lift);
@@ -942,11 +951,16 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   oval(ctx,-9+stride,-3.5-Math.max(0,step),5.9,2.8,cream,outline,.05);
   oval(ctx,9-stride,-3.5-Math.max(0,-step),6.1,2.8,cream,outline,-.08);
   if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerCape,skin.clothing.color,outline);
-  shape(ctx,paths.body,fur,outline);
+  shape(ctx,isFox ? paths.body : paths.classicBody,fur,outline);
   shape(ctx,paths.bodyShade,'#6b333021');
   oval(ctx,2,-13,10,8.4,cream);
   if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerMantle,skin.clothing.accent,outline);
   else if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
+  if(!isFox && !skin.clothing){
+    ctx.save();ctx.translate(-14,-22);ctx.rotate(name==='roll'?0:Math.sin(age*7)*.075-pose.lean*.4);
+    shape(ctx,paths.scarfTail,'#d74b3b',outline);shape(ctx,paths.scarfBow,'#ed5544',outline);oval(ctx,-2,1,3.8,3.7,'#ef6950',outline);ctx.restore();
+    shape(ctx,paths.scarfBand,'#d94838',outline);
+  }
   if (player.carrying) {
     oval(ctx,5,-16,6,7,'#c57a46',outline,-.22);
     oval(ctx,4,-20,6.6,3.3,'#a06640',outline,-.22);
@@ -983,21 +997,19 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     shape(ctx,paths.foxMask,cream);
     shape(ctx,paths.foxFringe,'#5bd9ee',outline);
   } else {
-    oval(ctx,-12,-14,6.25,6.6,fur,outline,-.24);
-    oval(ctx,-12,-14,3.6,4,'#eb997e',null,-.24);
-    oval(ctx,10,-16,6.35,6.15,fur,outline,.17);
-    oval(ctx,10,-16,3.65,3.65,'#eb997e',null,.17);
-    shape(ctx,paths.head,fur,outline);
-    shape(ctx,paths.forelock,fur,outline);
-    shape(ctx,paths.cheekShade,'#6b333021');
-    oval(ctx,-7,-15,6.2,1.5,'#fff0bd80',null,-.17);
-    shape(ctx,paths.muzzle,cream);
+    oval(ctx,-12,-15,6.3,6.6,fur,outline,-.24);
+    oval(ctx,-12,-15,4.1,4.4,'#f38e90',null,-.24);
+    oval(ctx,10,-17,6.1,5.8,fur,outline,.17);
+    oval(ctx,10,-17,3.8,3.6,'#f38e90',null,.17);
+    shape(ctx,paths.classicHead,fur,outline);
+    shape(ctx,paths.classicMuzzle,cream);
+    oval(ctx,-8,-15,6,1.3,'#fff4d988',null,-.17);
   }
   oval(ctx,-10,1,3.7,1.65,'#ec987d');
   oval(ctx,14,0,2.7,1.4,'#ec987d');
   shape(ctx,paths.brow,fur,'#70443c80');
-  eye(ctx,-7,-5,3.55,skin.eyes,face,skin.eyeStyle === 'narrow');
-  eye(ctx,8,-6,3.9,skin.eyes,face,skin.eyeStyle === 'narrow');
+  eye(ctx,isFox?-7:1,-5,isFox?3.55:2.4,skin.eyes,face,skin.eyeStyle === 'narrow');
+  eye(ctx,isFox?8:13,-6,isFox?3.9:2.1,skin.eyes,face,skin.eyeStyle === 'narrow');
   shape(ctx,isFox ? paths.foxNose : paths.nose,isFox ? '#28364e' : '#86494b');
   ctx.beginPath();
   ctx.moveTo(6,0);
@@ -1008,7 +1020,8 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.05;
   ctx.stroke();
-  if (face === 'surprised') oval(ctx,6,4,1.9,2.4,outline);
+  if (['surprised','wow','shock'].includes(face)) oval(ctx,6,4,face==='shock'?3.1:2.3,3.2,outline);
+  if (face==='laugh'||face==='cheer'){oval(ctx,6,4,4.4,3.7,'#70383b');oval(ctx,6,5.6,2.5,1.4,'#f68f96');}
   if (skin.hat) {
     if (isFox && skin.hat.id === 'developer-goggles') {
       // Forehead goggles leave the eyes and expressions visible.
@@ -1028,7 +1041,7 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
       oval(ctx,1,-18,14.3,2.2,skin.hat.color,outline);
     }
   }
-  if (name === 'cry') {
+  if (name === 'cry' || face === 'cry') {
     ctx.save();
     ctx.translate(-8,2+age*16%7);
     shape(ctx,paths.tear,'#60c6ed');
