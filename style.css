@@ -68,3 +68,11 @@
 .fox-lesson.wall-live #mentorPreview{display:none}.fox-lesson.wall-live .mentor-speech:before{display:none}.fox-lesson.wall-live{width:min(290px,85vw);bottom:18%}
 .fox-lesson.farm-mentor{bottom:14%;z-index:7}.economy-open .fox-lesson.farm-mentor{top:8px;bottom:auto;z-index:15;width:min(430px,90vw)}.economy-open .fox-lesson.farm-mentor #mentorPreview{display:none}
 @media(max-width:600px){.mentor-dialog{gap:6px}.mentor-dialogue{padding:10px 12px}.mentor-dialogue h2{font-size:18px}.mentor-dialogue p{font-size:12px}#mentorPortrait{width:65px}.fox-lesson{bottom:23%;gap:5px}.fox-lesson strong{font-size:11px}.mentor-speech{padding:7px 9px}.fox-lesson.farm-mentor{bottom:19%}.economy-open .fox-lesson.farm-mentor{top:4px;bottom:auto}.fox-lesson.wall-live{bottom:23%}}
+
+/* The speaking guide is a standing teacher, not a tiny movement preview. */
+.mentor-dialog{width:min(650px,94vw);gap:14px}
+.mentor-dialog:has(#terrainGuide:not([hidden])){width:min(680px,94vw)}
+#mentorPortrait{width:clamp(110px,14vw,192px);height:auto;aspect-ratio:1}
+.mentor-dialogue{flex:1;min-width:0}
+@media(max-width:600px){.mentor-dialog{gap:6px;width:95vw}.mentor-dialog:has(#terrainGuide:not([hidden])){width:95vw}#mentorPortrait{width:clamp(74px,23vw,116px)}}
+@media(max-width:360px){#mentorPortrait{width:70px}.mentor-dialogue{padding:9px}}
