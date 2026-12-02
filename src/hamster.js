@@ -400,28 +400,28 @@ function loadTeacherFox(){
   if(!teacherFoxImage){
     const image=teacherFoxImage=new Image();
     image.decoding='async';
-    const fallback='assets/dev-fox-teacher.svg?v=8';
-    let triedFallback=!globalThis.ANIMALIA_FOX_TEACHER_ATLAS;
+    const fallback='assets/dev-fox-teacher-hd.svg?v=9';
+    let triedFallback=!globalThis.ANIMALIA_FOX_TEACHER_HD;
     image.onerror=()=>{if(!triedFallback){triedFallback=true;image.src=fallback;}};
-    image.src=globalThis.ANIMALIA_FOX_TEACHER_ATLAS||fallback;
+    image.src=globalThis.ANIMALIA_FOX_TEACHER_HD||fallback;
   }
   return teacherFoxImage;
 }
 loadTeacherFox();
 function drawTeacherFox(ctx,age,talking){
   const image=loadTeacherFox();
-  if(!image||!image.complete||image.naturalWidth!==1024||image.naturalHeight!==256)return false;
+  if(!image||!image.complete||image.naturalWidth!==768||image.naturalHeight!==768)return false;
   const t=Math.max(0,age||0);
   // 16 authored mouth/eye/gesture poses at 12fps; continuous breathing at display FPS.
   const frame=talking?Math.floor(t*12)%16:0;
-  const unit=128,size=88,anchor=size*117/unit;
+  const unit=192,size=88,anchor=size*184/unit;
   const breath=Math.sin(t*cycle/2.1);
   const gesture=talking?Math.sin(t*cycle*.75):0;
   ctx.save();
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.rotate(.012*gesture);
   ctx.scale(1-.009*breath,1+.018*breath);
-  ctx.drawImage(image,(frame%8)*unit,Math.floor(frame/8)*unit,unit,unit,-size/2,-anchor,size,size);
+  ctx.drawImage(image,(frame%4)*unit,Math.floor(frame/4)*unit,unit,unit,-size/2,-anchor,size,size);
   ctx.restore();
   return true;
 }
@@ -496,6 +496,12 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   if(isFox&&(options.guide===true||options.ownerAppearance===true)){
     const talking=options.talking===true&&(name==='idle'||name==='wave');
     if((talking||name==='idle')&&drawTeacherFox(ctx,age,talking)){ctx.restore();return;}
+    // Dialogue must never show the old running fox while the teacher image loads.
+    // Keep gameplay demonstrations and owner movement on their existing atlas.
+    if(options.guide===true&&talking){
+      ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fffaf0';
+      ctx.fillText('Loading guide…',0,-20);ctx.restore();return;
+    }
     if(drawGuideFox(ctx,player,name,age,options,config)){ctx.restore();return;}
   }
   if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
