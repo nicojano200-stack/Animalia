@@ -1,6 +1,6 @@
 import {farmStage,onboardingDone} from './economy.js';
 import {TERRAIN_TASKS,wallDemoFrame,mentorCue,buildMentorDemo} from './tutorial.js';
-import {drawHamsterRig} from './hamster.js';
+import {drawHamsterRig} from './hamster.js?v=6';
 import {DEVELOPER_CHARACTER_SKIN} from './local-character.js';
 import {TOOLS} from './shaman.js';
 import {EMOTES,emoteAsset} from './emotes.js';
@@ -31,11 +31,11 @@ export function createUI(actions){const $=id=>document.getElementById(id);let to
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLSelectElement){if(e.code==='Escape'&&!$('tuning').hidden){e.preventDefault();tune();}return;}
     if(e.repeat)return;if(['Tab','F1','F2','Escape'].includes(e.code))e.preventDefault();if(e.code==='Tab')actions.mode();else if(e.code==='F1')tune();else if(e.code==='F2')debug();else if(e.code==='Escape'){if(!$('tuning').hidden)tune();else actions.pause();}else if(e.code==='KeyR')actions.restart();else if(/^Digit[0-9]$/.test(e.code)){const n=(Number(e.code.slice(-1))+9)%10;actions.number(n);}
   });
-  let mentorId='',mentorStarted=0,mentorFrames=[],lastMentorDraw=0,mentorState=null;
+  let mentorId='',mentorStarted=0,mentorFrames=[],lastMentorDraw=0,lastPortraitDraw=0,mentorState=null;
   const mentorPreview=$('mentorPreview'),mentorCanvas=mentorPreview.getContext('2d'),portrait=$('mentorPortrait'),portraitCtx=portrait.getContext('2d');
   function mentorAvatar(ctx,canvas,now,clip='idle'){
     ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.scale(1.05,1.05);
-    drawHamsterRig(ctx,{x:canvas.width/2/1.05,y:(canvas.height-5)/1.05,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,time:now/1000,clip});ctx.restore();
+    drawHamsterRig(ctx,{x:canvas.width/2/1.05,y:(canvas.height-5)/1.05,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,time:now/1000,clip});ctx.restore();
   }
   bind('mentorReplay',()=>{mentorId='';if(mentorState)updateMentor(mentorState);});
   function updateMentor(s){
@@ -43,7 +43,7 @@ export function createUI(actions){const $=id=>document.getElementById(id);let to
     const now=performance.now(),dialog=$('tutorialDialog'),panel=$('ghostLesson');
     const cue=s.status==='playing'&&!menus.some(id=>!$(id).hidden)?mentorCue(s,s.levelId==='tutorial-04'?farmStage(s.farm):null):null;
     panel.hidden=!cue;panel.classList.toggle('wall-live',cue?.id==='wall-watch');panel.classList.toggle('farm-mentor',s.levelId==='tutorial-04');
-    if(!dialog.hidden&&now-lastMentorDraw>33){mentorAvatar(portraitCtx,portrait,now,'wave');lastMentorDraw=now;}
+    if(!dialog.hidden&&now-lastPortraitDraw>=16){mentorAvatar(portraitCtx,portrait,now,'wave');lastPortraitDraw=now;}
     if(!cue){mentorId='';return;}
     const level=actions.mentorLevel();
     if(mentorId!==cue.id){mentorId=cue.id;mentorStarted=now;mentorFrames=buildMentorDemo(level,config,cue.id);lastMentorDraw=0;}
@@ -56,7 +56,7 @@ export function createUI(actions){const $=id=>document.getElementById(id);let to
     $('mentorReplay').hidden=wall||(!hasFrames&&!hasSteps);
     $('mentorActions').hidden=!hasSteps;
     if(hasSteps){const active=Math.min(cue.steps.length-1,Math.floor(elapsed/1.2));const key=cue.id+':'+active+':'+watching;if($('mentorActions').dataset.key!==key){$('mentorActions').dataset.key=key;$('mentorActions').replaceChildren(...cue.steps.map((label,i)=>{const span=document.createElement('span');span.textContent=label;span.classList.toggle('active',i===active&&watching);return span;}));}}
-    if(now-lastMentorDraw<33)return;lastMentorDraw=now;
+    if(now-lastMentorDraw<16)return;lastMentorDraw=now;
     if(!hasFrames){mentorAvatar(mentorCanvas,mentorPreview,now,watching?'wave':'idle');return;}
     const frame=mentorFrames[Math.min(mentorFrames.length-1,Math.floor(elapsed*60))],p=frame.p,ctx=mentorCanvas,w=mentorPreview.width,h=mentorPreview.height,zoom=.63;
     ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2-p.x*zoom,h*.77-p.y*zoom);ctx.scale(zoom,zoom);
@@ -66,7 +66,7 @@ export function createUI(actions){const $=id=>document.getElementById(id);let to
     if(cue.id==='pickup'&&!p.carrying&&level.acorn){ctx.fillStyle='#e6b15b';ctx.beginPath();ctx.ellipse(level.acorn.x,level.acorn.y,9,11,0,0,Math.PI*2);ctx.fill();}
     if(cue.id==='return'&&level.hole){ctx.fillStyle='#54394b';ctx.beginPath();ctx.ellipse(level.hole.x,level.hole.floor-9,22,11,0,0,Math.PI*2);ctx.fill();}
     for(const target of level.jumpTargets||[]){ctx.fillStyle='#ffdb74';ctx.beginPath();ctx.ellipse(target.x,target.y-3,20,4,0,0,Math.PI*2);ctx.fill();}
-    drawHamsterRig(ctx,p,config,null,{skin:DEVELOPER_CHARACTER_SKIN,time:Math.min(elapsed,length)});ctx.restore();
+    drawHamsterRig(ctx,p,config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,time:Math.min(elapsed,length)});ctx.restore();
     const held=[frame.keys.left?'A':'',frame.keys.right?'D':'',frame.keys.jump?'W':''].filter(Boolean).join(' + ');
     if(watching&&held)$('ghostKeys').textContent=held;
   }
