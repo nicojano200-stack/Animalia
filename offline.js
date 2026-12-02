@@ -662,11 +662,11 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLSelectElement){if(e.code==='Escape'&&!$('tuning').hidden){e.preventDefault();tune();}return;}
     if(e.repeat)return;if(['Tab','F1','F2','Escape'].includes(e.code))e.preventDefault();if(e.code==='Tab')actions.mode();else if(e.code==='F1')tune();else if(e.code==='F2')debug();else if(e.code==='Escape'){if(!$('tuning').hidden)tune();else actions.pause();}else if(e.code==='KeyR')actions.restart();else if(/^Digit[0-9]$/.test(e.code)){const n=(Number(e.code.slice(-1))+9)%10;actions.number(n);}
   });
-  let mentorId='',mentorStarted=0,mentorFrames=[],lastMentorDraw=0,mentorState=null;
+  let mentorId='',mentorStarted=0,mentorFrames=[],lastMentorDraw=0,lastPortraitDraw=0,mentorState=null;
   const mentorPreview=$('mentorPreview'),mentorCanvas=mentorPreview.getContext('2d'),portrait=$('mentorPortrait'),portraitCtx=portrait.getContext('2d');
   function mentorAvatar(ctx,canvas,now,clip='idle'){
     ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.scale(1.05,1.05);
-    drawHamsterRig(ctx,{x:canvas.width/2/1.05,y:(canvas.height-5)/1.05,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,time:now/1000,clip});ctx.restore();
+    drawHamsterRig(ctx,{x:canvas.width/2/1.05,y:(canvas.height-5)/1.05,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,time:now/1000,clip});ctx.restore();
   }
   bind('mentorReplay',()=>{mentorId='';if(mentorState)updateMentor(mentorState);});
   function updateMentor(s){
@@ -674,7 +674,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     const now=performance.now(),dialog=$('tutorialDialog'),panel=$('ghostLesson');
     const cue=s.status==='playing'&&!menus.some(id=>!$(id).hidden)?mentorCue(s,s.levelId==='tutorial-04'?farmStage(s.farm):null):null;
     panel.hidden=!cue;panel.classList.toggle('wall-live',cue?.id==='wall-watch');panel.classList.toggle('farm-mentor',s.levelId==='tutorial-04');
-    if(!dialog.hidden&&now-lastMentorDraw>33){mentorAvatar(portraitCtx,portrait,now,'wave');lastMentorDraw=now;}
+    if(!dialog.hidden&&now-lastPortraitDraw>=16){mentorAvatar(portraitCtx,portrait,now,'wave');lastPortraitDraw=now;}
     if(!cue){mentorId='';return;}
     const level=actions.mentorLevel();
     if(mentorId!==cue.id){mentorId=cue.id;mentorStarted=now;mentorFrames=buildMentorDemo(level,config,cue.id);lastMentorDraw=0;}
@@ -687,7 +687,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     $('mentorReplay').hidden=wall||(!hasFrames&&!hasSteps);
     $('mentorActions').hidden=!hasSteps;
     if(hasSteps){const active=Math.min(cue.steps.length-1,Math.floor(elapsed/1.2));const key=cue.id+':'+active+':'+watching;if($('mentorActions').dataset.key!==key){$('mentorActions').dataset.key=key;$('mentorActions').replaceChildren(...cue.steps.map((label,i)=>{const span=document.createElement('span');span.textContent=label;span.classList.toggle('active',i===active&&watching);return span;}));}}
-    if(now-lastMentorDraw<33)return;lastMentorDraw=now;
+    if(now-lastMentorDraw<16)return;lastMentorDraw=now;
     if(!hasFrames){mentorAvatar(mentorCanvas,mentorPreview,now,watching?'wave':'idle');return;}
     const frame=mentorFrames[Math.min(mentorFrames.length-1,Math.floor(elapsed*60))],p=frame.p,ctx=mentorCanvas,w=mentorPreview.width,h=mentorPreview.height,zoom=.63;
     ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2-p.x*zoom,h*.77-p.y*zoom);ctx.scale(zoom,zoom);
@@ -697,7 +697,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     if(cue.id==='pickup'&&!p.carrying&&level.acorn){ctx.fillStyle='#e6b15b';ctx.beginPath();ctx.ellipse(level.acorn.x,level.acorn.y,9,11,0,0,Math.PI*2);ctx.fill();}
     if(cue.id==='return'&&level.hole){ctx.fillStyle='#54394b';ctx.beginPath();ctx.ellipse(level.hole.x,level.hole.floor-9,22,11,0,0,Math.PI*2);ctx.fill();}
     for(const target of level.jumpTargets||[]){ctx.fillStyle='#ffdb74';ctx.beginPath();ctx.ellipse(target.x,target.y-3,20,4,0,0,Math.PI*2);ctx.fill();}
-    drawHamsterRig(ctx,p,config,null,{skin:DEVELOPER_CHARACTER_SKIN,time:Math.min(elapsed,length)});ctx.restore();
+    drawHamsterRig(ctx,p,config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,time:Math.min(elapsed,length)});ctx.restore();
     const held=[frame.keys.left?'A':'',frame.keys.right?'D':'',frame.keys.jump?'W':''].filter(Boolean).join(' + ');
     if(watching&&held)$('ghostKeys').textContent=held;
   }
@@ -1118,6 +1118,45 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   ctx.restore();return true;
 }
 
+// Image-only tutorial mentor, deliberately separate from the player and owner skin.
+const guideFoxRows=Object.freeze({
+  idle:[0,8,10],walk:[1,8,12],run:[2,8,16],jump:[3,6,16],
+  fall:[4,4,10],land:[5,4,16],sit:[6,4,8],sleep:[7,4,6],
+  dance:[8,8,12],celebrate:[9,6,12],cry:[10,4,10],wave:[11,4,10],
+  wallSlide:[4,4,10],wallJump:[3,6,16],vine:[3,6,8],roll:[2,8,16]
+});
+let guideFoxImage=null;
+function drawGuideFox(ctx,player,name,age,options,config){
+  if(typeof Image==='undefined'||!globalThis.ANIMALIA_DEV_FOX_ATLAS)return false;
+  if(!guideFoxImage){guideFoxImage=new Image();guideFoxImage.decoding='async';guideFoxImage.src=globalThis.ANIMALIA_DEV_FOX_ATLAS;}
+  if(!guideFoxImage.complete||guideFoxImage.naturalWidth!==896||guideFoxImage.naturalHeight!==1344)return false;
+  const [row,count,rate]=guideFoxRows[name]||guideFoxRows.idle;
+  const time=Math.max(0,age||0);
+  let frame=Math.floor(time*rate)%count;
+  if(name==='jump'||name==='wallJump'){
+    const speed=config.jumpVelocity||560;
+    frame=Math.min(count-1,Math.floor(clamp01(options.clip?time/.32:1-Math.abs(player.vy||0)/speed)*count));
+  }
+  if(name==='land')frame=Math.min(count-1,Math.floor(clamp01(time/clips.land.period)*count));
+  if(name==='vine')frame=2;
+  const unit=112;
+  const size=96*(name==='fall'||name==='wallSlide'?1.17:name==='dance'||name==='celebrate'?1.05:1);
+  const anchor=size*101/unit;
+  const breath=name==='idle'||name==='sleep'?Math.sin(time*cycle/1.4):0;
+  const moving=name==='walk'||name==='run';
+  const bounce=moving?Math.abs(Math.sin(time*rate*Math.PI/4))*.9:0;
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.translate(0,-bounce);
+  if(name==='vine')ctx.rotate(Math.max(-.15,Math.min(.15,(player.vx||0)/1500)));
+  ctx.scale(1-.012*breath,1+.018*breath);
+  ctx.drawImage(guideFoxImage,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
+  if(player.carrying){
+    ctx.lineWidth=1.2;oval(ctx,15,-12,5.2,6.1,'#c57a46',outline,-.22);
+    oval(ctx,14,-15.5,5.7,2.9,'#a06640',outline,-.22);
+  }
+  ctx.restore();return true;
+}
+
 function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
@@ -1133,6 +1172,7 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
+  if(isFox&&options.guide===true&&drawGuideFox(ctx,player,name,age,options,config)){ctx.restore();return;}
   if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
   if(drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing)){ctx.restore();return;}
   // Custom outfits and developer fox retain the complete layered rig.
@@ -1411,7 +1451,7 @@ async function boot(){let level=await loadLevel();const bg=createBackground();le
     }else{if(revealStart){Object.assign(cam,revealPose(5.4,revealStart,p,level,cssW,cssH,baseScale));cam.width=cssW/cam.scale;cam.height=cssH/cam.scale;revealStart=null;}if(level.farmLesson){const zoom=farmStage(farm)==='shop-guide'?1.45:1;cam.scale+=(baseScale*zoom-cam.scale)*Math.min(1,dt*7);cam.width=cssW/cam.scale;cam.height=cssH/cam.scale;}updateCamera(cam,demo?.p||p,level,config,dt);}
     ctx.setTransform(dpr,0,0,dpr,0,0);bg(ctx,cssW,cssH,cam,visualTime,level,p,quality);ctx.save();ctx.scale(cam.scale,cam.scale);ctx.translate(-cam.x+Math.sin(visualTime*75)*cam.shake,-cam.y+Math.cos(visualTime*62)*cam.shake*.6);
     for(const b of level.platforms)if(b.motion&&b.x+b.w+Math.abs(b.motion.x||0)>cam.x-80&&b.x-Math.abs(b.motion.x||0)<cam.x+cam.width+80&&b.y+b.h+Math.abs(b.motion.y||0)>cam.y-80&&b.y-Math.abs(b.motion.y||0)<cam.y+cam.height+80)drawObstacleGuide(ctx,b);for(const b of state.stage.platforms)if(b.x+b.w>cam.x-80&&b.x<cam.x+cam.width+80&&b.y+b.h>cam.y-80&&b.y<cam.y+cam.height+80){const drawn={...b,x:b.x-(b.dx||0)*(1-alpha),y:b.y-(b.dy||0)*(1-alpha)};terrain(ctx,drawn,visualTime);drawCrumbleWarning(ctx,drawn);}for(const b of state.stage.debris){ctx.save();ctx.globalAlpha=Math.max(0,1-b.fallAge/.75);ctx.translate(0,b.fallAge*b.fallAge*480);terrain(ctx,b,visualTime);ctx.restore();}for(const v of state.stage.vines){const held=state.player.vineId===v.id;drawVine(ctx,held?{...v,endX:p.x,endY:p.y-p.h*.75}:v);if(held){ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center';const label='A  ◀    SWING    ▶  D   ·   W  RELEASE';const w=ctx.measureText(label).width+22;rounded(ctx,p.x-w/2,p.y-105,w,25,7,'#543b42','#f5d5a0');ctx.fillStyle='#fff1d0';ctx.fillText(label,p.x,p.y-88);ctx.restore();}}for(const q of level.checkpoints||[]){if(level.camera==='overview'){ctx.save();ctx.translate(q.x,q.y);ctx.scale(.55,.55);ctx.translate(-q.x,-q.y);drawCheckpoint(ctx,q,q.id===state.stage.checkpoint?.id,visualTime);ctx.restore();}else drawCheckpoint(ctx,q,q.id===state.stage.checkpoint?.id,visualTime);}for(const b of level.hazards)drawHazard(ctx,b);for(const o of state.shaman.objects)magic(ctx,o,visualTime);if(!level.practice||state.tutorial?.foodVisible||state.tutorial?.holeVisible){if(!level.practice||state.tutorial?.holeVisible){if(level.playerScale){mazeHole(ctx,level.hole.x,level.hole.floor,state.player.carrying,visualTime);}else hole(ctx,level.hole.x,level.hole.y,state.player.carrying,visualTime);}if((!level.practice||state.tutorial?.foodVisible)&&!state.player.carrying&&state.tutorial?.phase!=='free'&&!demo?.p.carrying){ctx.save();ctx.translate(level.acorn.x,level.acorn.y);ctx.scale(level.playerScale||1,level.playerScale||1);acorn(ctx,0,0,visualTime);ctx.restore();}}if(showRoute&&level.route){ctx.save();ctx.setLineDash([5,5]);line(ctx,level.route,'#fff0a4',2.5);if(level.wallRoute){ctx.setLineDash([2,6]);line(ctx,level.wallRoute,'#9de7ff',1.6);}ctx.setLineDash([]);ctx.restore();}
-    if(demo){const g=demo.p;ctx.save();ctx.globalAlpha=.87;ctx.translate(g.x,g.y);drawHamsterRig(ctx,{...g,x:0,y:0},config,null,{time:state.tutorial.demoTime,skin:DEVELOPER_CHARACTER_SKIN});ctx.restore();ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#d6faff';ctx.strokeStyle='#33435e';ctx.lineWidth=3;ctx.strokeText('DEV FOX',g.x,g.y-63);ctx.fillText('DEV FOX',g.x,g.y-63);ctx.restore();drawWorldSpeech(ctx,g.x,g.y-77,{...makeBubble(demo.label),age:1},cssW,cssH,dpr,emoteImages);}
+    if(demo){const g=demo.p;ctx.save();ctx.globalAlpha=.87;ctx.translate(g.x,g.y);drawHamsterRig(ctx,{...g,x:0,y:0},config,null,{time:state.tutorial.demoTime,skin:DEVELOPER_CHARACTER_SKIN,guide:true});ctx.restore();ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#d6faff';ctx.strokeStyle='#33435e';ctx.lineWidth=3;ctx.strokeText('DEV FOX',g.x,g.y-63);ctx.fillText('DEV FOX',g.x,g.y-63);ctx.restore();drawWorldSpeech(ctx,g.x,g.y-77,{...makeBubble(demo.label),age:1},cssW,cssH,dpr,emoteImages);}
     if(state.tutorial?.phase==='controls')for(const [i,m] of level.jumpTargets.entries()){
       const done=state.tutorial.jumps[i],pulse=Math.sin(visualTime*4+i)*3;ctx.save();ctx.globalAlpha=done?.55:1;ellipse(ctx,m.x,m.y-3,Math.min(m.radius,37),7,done?'#bde9a2aa':'#ffe49caa');ctx.translate(m.x,m.y-90+pulse);rounded(ctx,-23,-13,46,25,9,done?'#b7d18b':'#ffe1a0','#805944');ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#624538';ctx.fillText(done?'✓':'W · '+(i+1),0,4);line(ctx,[[0,14],[0,23]],'#ffe4ab',2);line(ctx,[[-5,19],[0,24],[5,19]],'#ffe4ab',2);ctx.restore();
     }
