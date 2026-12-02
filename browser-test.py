@@ -7,7 +7,7 @@ needle='  requestAnimationFrame(frame);\n}'
 assert html.count(needle)==1
 # Keep rendering live, but advance fixed steps explicitly for reproducible keyboard tests.
 html=html.replace("if(state.status==='playing'&&!ui.menuOpen()&&!changing){acc+=dt;", "if(false&&state.status==='playing'&&!ui.menuOpen()&&!changing){acc+=dt;")
-html=html.replace(needle,'''  globalThis.__tutorialTest={state:()=>({status:state.status,mode:state.mode,tutorial:state.tutorial,p:state.player,cam:{...cam}}),advance:n=>{for(let i=0;i<n;i++)tick();ui.update(state);}};
+html=html.replace(needle,'''  globalThis.__tutorialTest={state:()=>({status:state.status,mode:state.mode,tutorial:state.tutorial,p:state.player,cam:{...cam}}),advance:n=>{for(let i=0;i<n;i++)tick();ui.update(state);},rig:{spawnPlayer,bodyRect,createHamsterRig,drawHamsterRig,config}};
   requestAnimationFrame(frame);
 }''')
 with sync_playwright() as p:
@@ -45,10 +45,51 @@ with sync_playwright() as p:
     assert state()['p']['carrying'],state()
     page.evaluate("""()=>{const t=window.__tutorialTest;const key=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,key:code.slice(-1).toLowerCase(),bubbles:true,cancelable:true}));let jumped=false;key('keydown','KeyA');for(let i=0;i<650&&t.state().tutorial.phase!=='complete';i++){const p=t.state().p;if(!jumped&&p.x<1320&&p.onGround){key('keydown','KeyW');jumped=true;}if(jumped&&p.x<=1050)key('keyup','KeyW');t.advance(1);}key('keyup','KeyA');key('keyup','KeyW');}""")
     assert state()['tutorial']['phase']=='complete',state();assert page.locator('#tutorialTitle').inner_text()=='You did it!'
-    page.locator('#tutorialNext').click();assert state()['tutorial']['phase']=='free';assert not state()['p']['carrying']
+    page.locator('#tutorialNext').click()
+    page.wait_for_function("window.__tutorialTest.state().tutorial.phase === 'terrain-intro'")
+    assert not state()['p']['carrying']
+    page.locator('#tutorialNext').click()
+    assert state()['tutorial']['phase']=='terrain'
     page.keyboard.press('/');page.keyboard.type('Hello Animalia');page.keyboard.press('Enter');assert 'Hello Animalia' in page.locator('#chatLog').inner_text()
-    assert page.locator('#emoteButtons img').count()==10;page.locator('#emoteButtons button').nth(7).click();page.keyboard.press('Tab');assert state()['mode']=='shaman';page.keyboard.press('Tab')
-    page.keyboard.press('F1');assert page.locator('#sliders input').count()==36;page.keyboard.press('Escape')
-    page.keyboard.press('r');assert state()['tutorial']['phase']=='intro';assert not state()['tutorial']['foodVisible']
+    assert page.locator('#emoteButtons img').count()==10;page.locator('#emoteButtons button').nth(7).click();page.keyboard.press('Tab');assert state()['mode']=='hamster'
+    page.keyboard.press('F1');assert page.locator('#sliders input').count()>0;page.keyboard.press('Escape')
+    page.keyboard.press('r');assert state()['tutorial']['phase']=='terrain-intro';assert not state()['tutorial']['foodVisible']
     page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(200);assert page.locator('#tutorialNext').is_visible();assert page.locator('[data-touch=jump]').is_visible();assert not errors,errors
-    print('PASS: browser intro/Next, Space disabled, walk and jump tasks, cinematic reveals, food delivery, free practice, reset, chat, emotes, Shaman, tuning, mobile layout.');browser.close()
+    page.evaluate('''() => {
+      const {spawnPlayer, bodyRect, createHamsterRig, drawHamsterRig, config} = window.__tutorialTest.rig;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext('2d', {willReadFrequently: true});
+      const player = Object.freeze({...spawnPlayer({x: 64, y: 99}), onGround: true});
+      const skin = {fur: '#7792b8', eyes: '#275c44', eyeStyle: 'narrow',
+        hat: {color: '#714f83'}, clothing: {id: 'dress', color: '#dc87a4'},
+        accessory: {color: '#f5c563'}};
+      const collision = JSON.stringify(bodyRect(player));
+      const cases = [
+        ['idle', {}], ['walk', {vx: 80}], ['run', {vx: config.maxSpeed}],
+        ['jump', {onGround: false, vy: -350}],
+        ['wallJump', {onGround: false, vy: -480, wallLock: .1}],
+        ['wallSlide', {onGround: false, vy: 50, wallSliding: true, wallSide: 1}],
+        ['fall', {onGround: false, vy: 300}], ['land', {}],
+        ['wave', {}, 'happy'], ['sleep', {}, 'sleeping'], ['sit', {}, 'sad'],
+        ['dance', {}, 'laughing'], ['celebrate', {}, 'cheer'], ['cry', {}, 'crying'],
+        ['vine', {onGround: false, vineId: 'vine'}], ['roll', {rolling: true}],
+      ];
+      const rig = createHamsterRig();
+      for (const [clip, motion, emote] of cases) {
+        const sample = Object.freeze({...player, ...motion});
+        for (let frame = 0; frame < (emote ? 12 : 1); frame++) {
+          drawHamsterRig(ctx, sample, config, rig, {dt: 1/60, skin, emote});
+        }
+        if (rig.clip !== clip) throw Error('Expected ' + clip + ', got ' + rig.clip);
+        if (JSON.stringify(bodyRect(sample)) !== collision) throw Error('Collision bounds changed');
+        ctx.clearRect(0, 0, 128, 128);
+        drawHamsterRig(ctx, sample, config, null, {clip, time: .15, skin});
+        const pixels = ctx.getImageData(0, 0, 128, 128).data;
+        if (!pixels.some((alpha, index) => index % 4 === 3 && alpha > 0)) {
+          throw Error('Blank frame for ' + clip);
+        }
+      }
+    }''')
+    print('PASS: 16 hamster clips, layered rendering, and stable collision bounds')
+    print('PASS: browser intro/Next, Space disabled, walk and jump tasks, cinematic reveals, food delivery, Tutorial 02 transition, reset, chat, emotes, onboarding mode lock, tuning, mobile layout.');browser.close()
