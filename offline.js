@@ -664,12 +664,12 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
   });
   let mentorId='',mentorStarted=0,mentorFrames=[],lastMentorDraw=0,lastPortraitDraw=0,mentorState=null;
   const mentorPreview=$('mentorPreview'),mentorCanvas=mentorPreview.getContext('2d'),portrait=$('mentorPortrait'),portraitCtx=portrait.getContext('2d');
-  function mentorAvatar(ctx,canvas,now,clip='idle'){
+  function mentorAvatar(ctx,canvas,now,clip='idle',talking=false){
     ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();
-    // Fit the entire sprite, including ears and tail, into the HiDPI portrait.
-    const fit=Math.min(canvas.width/102,canvas.height/102);
+    // Fit the upright teacher to the whole portrait, with a stable foot anchor.
+    const fit=Math.min(canvas.width/94,canvas.height/94);
     ctx.scale(fit,fit);
-    drawHamsterRig(ctx,{x:canvas.width/(2*fit),y:(canvas.height-5)/fit,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,talking:clip==='wave',time:now/1000,clip});ctx.restore();
+    drawHamsterRig(ctx,{x:canvas.width/(2*fit),y:(canvas.height-5)/fit,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,talking,time:now/1000,clip});ctx.restore();
   }
   bind('mentorReplay',()=>{mentorId='';if(mentorState)updateMentor(mentorState);});
   function updateMentor(s){
@@ -677,7 +677,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     const now=performance.now(),dialog=$('tutorialDialog'),panel=$('ghostLesson');
     const cue=s.status==='playing'&&!menus.some(id=>!$(id).hidden)?mentorCue(s,s.levelId==='tutorial-04'?farmStage(s.farm):null):null;
     panel.hidden=!cue;panel.classList.toggle('wall-live',cue?.id==='wall-watch');panel.classList.toggle('farm-mentor',s.levelId==='tutorial-04');
-    if(!dialog.hidden&&now-lastPortraitDraw>=16){mentorAvatar(portraitCtx,portrait,now,'wave');lastPortraitDraw=now;}
+    if(!dialog.hidden&&now-lastPortraitDraw>=16){mentorAvatar(portraitCtx,portrait,now,'idle',true);lastPortraitDraw=now;}
     if(!cue){mentorId='';return;}
     const level=actions.mentorLevel();
     if(mentorId!==cue.id){mentorId=cue.id;mentorStarted=now;mentorFrames=buildMentorDemo(level,config,cue.id);lastMentorDraw=0;}
@@ -691,7 +691,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     $('mentorActions').hidden=!hasSteps;
     if(hasSteps){const active=Math.min(cue.steps.length-1,Math.floor(elapsed/1.2));const key=cue.id+':'+active+':'+watching;if($('mentorActions').dataset.key!==key){$('mentorActions').dataset.key=key;$('mentorActions').replaceChildren(...cue.steps.map((label,i)=>{const span=document.createElement('span');span.textContent=label;span.classList.toggle('active',i===active&&watching);return span;}));}}
     if(now-lastMentorDraw<16)return;lastMentorDraw=now;
-    if(!hasFrames){mentorAvatar(mentorCanvas,mentorPreview,now,watching?'wave':'idle');return;}
+    if(!hasFrames){mentorAvatar(mentorCanvas,mentorPreview,now,'idle',true);return;}
     const frame=mentorFrames[Math.min(mentorFrames.length-1,Math.floor(elapsed*60))],p=frame.p,ctx=mentorCanvas,w=mentorPreview.width,h=mentorPreview.height,zoom=.63;
     ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2-p.x*zoom,h*.77-p.y*zoom);ctx.scale(zoom,zoom);
     const colors={wood:'#a8794d',grass:'#92b65d',ice:'#8ddaf2',spring:'#a987dc',honey:'#936249'};
@@ -1128,28 +1128,28 @@ function loadTeacherFox(){
   if(!teacherFoxImage){
     const image=teacherFoxImage=new Image();
     image.decoding='async';
-    const fallback='assets/dev-fox-teacher.svg?v=8';
-    let triedFallback=!globalThis.ANIMALIA_FOX_TEACHER_ATLAS;
+    const fallback='assets/dev-fox-teacher-hd.svg?v=9';
+    let triedFallback=!globalThis.ANIMALIA_FOX_TEACHER_HD;
     image.onerror=()=>{if(!triedFallback){triedFallback=true;image.src=fallback;}};
-    image.src=globalThis.ANIMALIA_FOX_TEACHER_ATLAS||fallback;
+    image.src=globalThis.ANIMALIA_FOX_TEACHER_HD||fallback;
   }
   return teacherFoxImage;
 }
 loadTeacherFox();
 function drawTeacherFox(ctx,age,talking){
   const image=loadTeacherFox();
-  if(!image||!image.complete||image.naturalWidth!==1024||image.naturalHeight!==256)return false;
+  if(!image||!image.complete||image.naturalWidth!==768||image.naturalHeight!==768)return false;
   const t=Math.max(0,age||0);
   // 16 authored mouth/eye/gesture poses at 12fps; continuous breathing at display FPS.
   const frame=talking?Math.floor(t*12)%16:0;
-  const unit=128,size=88,anchor=size*117/unit;
+  const unit=192,size=88,anchor=size*184/unit;
   const breath=Math.sin(t*cycle/2.1);
   const gesture=talking?Math.sin(t*cycle*.75):0;
   ctx.save();
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.rotate(.012*gesture);
   ctx.scale(1-.009*breath,1+.018*breath);
-  ctx.drawImage(image,(frame%8)*unit,Math.floor(frame/8)*unit,unit,unit,-size/2,-anchor,size,size);
+  ctx.drawImage(image,(frame%4)*unit,Math.floor(frame/4)*unit,unit,unit,-size/2,-anchor,size,size);
   ctx.restore();
   return true;
 }
@@ -1224,6 +1224,12 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   if(isFox&&(options.guide===true||options.ownerAppearance===true)){
     const talking=options.talking===true&&(name==='idle'||name==='wave');
     if((talking||name==='idle')&&drawTeacherFox(ctx,age,talking)){ctx.restore();return;}
+    // Dialogue must never show the old running fox while the teacher image loads.
+    // Keep gameplay demonstrations and owner movement on their existing atlas.
+    if(options.guide===true&&talking){
+      ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fffaf0';
+      ctx.fillText('Loading guide…',0,-20);ctx.restore();return;
+    }
     if(drawGuideFox(ctx,player,name,age,options,config)){ctx.restore();return;}
   }
   if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
