@@ -4,9 +4,11 @@ import os,sys
 from playwright.sync_api import sync_playwright
 html=Path(sys.argv[1]).read_text()
 needle='  requestAnimationFrame(frame);\n}'
-assert html.count(needle)==1
+assert html.count(needle) == 1
 # Keep rendering live, but advance fixed steps explicitly for reproducible keyboard tests.
-html=html.replace("if(state.status==='playing'&&!ui.menuOpen()&&!changing){acc+=dt;", "if(false&&state.status==='playing'&&!ui.menuOpen()&&!changing){acc+=dt;")
+auto_tick = "if(state.status==='playing'&&!ui.menuOpen()&&!farmUI?.isOpen()&&!changing){acc+=dt;"
+assert html.count(auto_tick) == 1, 'The standalone game loop changed'
+html = html.replace(auto_tick, "if(false){acc+=dt;")
 html=html.replace(needle,'''  globalThis.__tutorialTest={state:()=>({status:state.status,mode:state.mode,tutorial:state.tutorial,p:state.player,cam:{...cam}}),advance:n=>{for(let i=0;i<n;i++)tick();ui.update(state);},rig:{spawnPlayer,bodyRect,createHamsterRig,drawHamsterRig,config}};
   requestAnimationFrame(frame);
 }''')
@@ -22,6 +24,11 @@ with sync_playwright() as p:
     hold('d',180);assert state()['p']['x']==850
     if os.getenv('INTRO_SHOT'):page.wait_for_timeout(400);page.screenshot(path=os.environ['INTRO_SHOT'])
     page.locator('#tutorialNext').click();assert state()['tutorial']['phase']=='controls';advance(1)
+    # Holding a key across rendered frames should only move the player after explicit steps.
+    page.keyboard.down('d')
+    page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+    page.keyboard.up('d')
+    assert state()['p']['x'] == 850
     hold('Space',20);assert state()['p']['y']==390
     hold('a',135);hold('d',140);assert state()['tutorial']['left']>=1.999 and state()['tutorial']['right']>=1.999
     # Move to the first jump target, then release and settle.
