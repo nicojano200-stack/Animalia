@@ -466,6 +466,7 @@ function mentorCue(s,farmLessonStage){
   if(!t.jumps[0])return cue('jump-one','Stand at the first glowing marker and press W. Land on the marker!','W');
   return cue('jump-two','Move toward the raised block and jump with D + W. Land on the second marker.','D + W');
  }
+ if(t.phase==='reveal')return cue('reveal',t.revealTime<.7?'Well done!':t.revealTime<2.6?'Look, a golden acorn!':t.revealTime<3.55?'This is your hamster hole.':'Now collect the acorn and bring it home.');
  if(t.phase==='food')return s.player.carrying?cue('return','Carry the acorn back to the hamster hole. Jump over the block on the way.','A + W'):cue('pickup','Follow me to the golden acorn. Touch it to pick it up.','D');
  if(t.phase==='terrain'){
   const next=TERRAIN_TASKS.find(q=>!t.terrainDone[q.id]);if(!next)return null;
@@ -490,16 +491,18 @@ function buildMentorDemo(level,cfg,id){
  if(id==='jump-one'&&first){spawn.x=first.x;spawn.y=first.y;}
  if(id==='jump-two'&&second){spawn.x=second.x-155;spawn.y=ground.y;}
  if(id==='pickup'&&level.acorn){spawn.x=level.acorn.x-150;spawn.y=ground.y;}
- if(id==='return'&&level.hole){spawn.x=level.hole.x+160;spawn.y=ground.y;}
+ if(id==='return'&&level.hole){spawn.x=level.acorn.x;spawn.y=ground.y;}
+ if(id==='right')spawn.x=200;
  if(target){spawn.x=target.x+35;spawn.y=target.y;}
  if(id==='spring'&&target){spawn.x=target.x-75;spawn.y=ground.y;}
- let p=spawnPlayer(spawn),stage=createStage(level),frames=[],caught=false,swing=0,released=false;
+ let p=spawnPlayer(spawn),stage=createStage(level),frames=[],caught=false,swing=0,released=false,returnJumped=false,delivered=false;
  if(id==='return')p.carrying=true;
- for(let i=0;i<220;i++){
+ for(let i=0;i<(id==='return'?440:220);i++){
   const keys=emptyInput();
-  if(id==='left'||id==='return')keys.left=i>1&&i<130;
+  if(id==='left')keys.left=i>1&&i<130;
+  if(id==='return'&&!delivered){keys.left=i>1;const launch=!returnJumped&&p.x<1320&&p.onGround;if(launch)returnJumped=true;keys.jump=returnJumped&&p.x>1050;keys.jumpPressed=launch;}
   if(['right','grass','chocolate','wood'].includes(id))keys.right=i>1&&i<130;
-  if(id==='ice')keys.right=i>1&&i<70;
+  if(id==='ice')keys.right=i>1&&i<32;
   if(id==='spring')keys.right=i>1&&i<38;
   if(id==='pickup')keys.right=!p.carrying&&i>1;
   if(id==='jump-one'||id==='jump-two'){keys.jump=i>=4&&i<55;keys.jumpPressed=i===4;keys.right=id==='jump-two'&&i>=2&&p.x<(second?.x||0)-12;}
@@ -512,7 +515,7 @@ function buildMentorDemo(level,cfg,id){
   p=updatePlayer(p,keys,{width:level.width,platforms:stage.platforms,fans:[],vines:stage.vines},cfg,STEP).player;
   if(p.vineId!=null)caught=true;
   if(id==='pickup'&&acornReached(level,p))p.carrying=true;
-  if(id==='return'&&homeReached(level,p))p.carrying=false;
+  if(id==='return'&&homeReached(level,p)){p.carrying=false;delivered=true;p.vx=0;}
   frames.push({p:{...p},keys:{left:keys.left,right:keys.right,jump:keys.jump},vines:stage.vines.map(v=>({...v}))});
  }
  return frames;
@@ -677,7 +680,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     if(mentorId!==cue.id){mentorId=cue.id;mentorStarted=now;mentorFrames=buildMentorDemo(level,config,cue.id);lastMentorDraw=0;}
     const elapsed=(now-mentorStarted)/1000,hasFrames=mentorFrames.length>0,hasSteps=cue.steps.length>0,wall=cue.id==='wall-watch';
     const length=hasFrames?mentorFrames.length/60:hasSteps?cue.steps.length*1.2:0,watching=wall||length>0&&elapsed<length;
-    $('mentorMode').textContent=watching?'WATCH ME':'YOUR TURN';
+    $('mentorMode').textContent=cue.id==='reveal'?'LOOK HERE':watching?'WATCH ME':'YOUR TURN';
     $('ghostInstruction').textContent=wall?(wallDemoFrame(s.wallDemo,s.tutorial.demoTime)?.label||cue.speech):cue.speech;
     const d=wall?wallDemoFrame(s.wallDemo,s.tutorial.demoTime):null;
     $('ghostKeys').textContent=d?[d.keys.left?'A':'',d.keys.right?'D':'',d.keys.jump?'W':''].filter(Boolean).join(' + ')||'Release / land':cue.keys;
@@ -689,7 +692,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
     const frame=mentorFrames[Math.min(mentorFrames.length-1,Math.floor(elapsed*60))],p=frame.p,ctx=mentorCanvas,w=mentorPreview.width,h=mentorPreview.height,zoom=.63;
     ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2-p.x*zoom,h*.77-p.y*zoom);ctx.scale(zoom,zoom);
     const colors={wood:'#a8794d',grass:'#92b65d',ice:'#8ddaf2',spring:'#a987dc',honey:'#936249'};
-    for(const block of level.platforms){ctx.fillStyle=colors[block.kind]||'#a5ad8d';ctx.fillRect(block.x,block.y,block.w,block.h);ctx.fillStyle='#e2e8b4';ctx.fillRect(block.x,block.y,block.w,4);}
+    for(const block of level.platforms){ctx.fillStyle=colors[block.kind]||'#a5ad8d';ctx.fillRect(block.x,block.y,block.w,block.h);ctx.fillStyle='#e2e8b4';ctx.fillRect(block.x,block.y,block.w,4);ctx.fillStyle='#ffffff30';const a=Math.max(block.x,Math.floor((p.x-w/zoom)/35)*35);for(let x=a;x<Math.min(block.x+block.w,p.x+w/zoom);x+=35)ctx.fillRect(x,block.y+7,3,12);}
     for(const v of frame.vines){const endX=p.vineId===v.id?p.x:v.endX,endY=p.vineId===v.id?p.y-p.h*.75:v.endY;ctx.beginPath();ctx.moveTo(v.x,v.y);ctx.lineTo(endX,endY);ctx.strokeStyle='#699d50';ctx.lineWidth=4;ctx.stroke();}
     if(cue.id==='pickup'&&!p.carrying&&level.acorn){ctx.fillStyle='#e6b15b';ctx.beginPath();ctx.ellipse(level.acorn.x,level.acorn.y,9,11,0,0,Math.PI*2);ctx.fill();}
     if(cue.id==='return'&&level.hole){ctx.fillStyle='#54394b';ctx.beginPath();ctx.ellipse(level.hole.x,level.hole.floor-9,22,11,0,0,Math.PI*2);ctx.fill();}
@@ -716,7 +719,7 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
  if(s.levelId==='tutorial-04'){const f=s.farm,stage=farmStage(f);dialog.hidden=true;$('timer').textContent='LITTLE FARMER';$('runInfo').textContent=f.sold+' / 5 starter carrots sold';$('questIcon').textContent='🥕';$('quest').textContent=({'shop-guide':'Open the SHOP',buy:'Buy your free carrot seeds',plant:'Plant your carrot seeds',grow:'Grow and harvest carrots',sell:'Sell your carrots',done:'Little farmer complete!'})[stage];$('questSub').textContent=({'shop-guide':'Follow the arrow to the Shop button.',buy:'Buy one at a time · '+f.starterBought+'/5',plant:'Click soil → select carrot seed → Equip → Plant · '+Math.min(f.planted,5)+'/5',grow:'Use Free skip on starter crops, or wait 5 minutes · '+Math.min(f.harvested,5)+'/5 harvested',sell:'Open Garden and sell one carrot at a time.',done:'Free farming · visit Home through Gamemodes.'})[stage];$('hamsterHint').textContent='Garden plots · click to plant or harvest';document.querySelector('.quest small').textContent='TASK';}
  if(s.levelId==='home'){dialog.hidden=true;$('timer').textContent='MY MEADOW';$('runInfo').textContent='Your own little world';$('questIcon').textContent='🏡';$('quest').textContent='Welcome home';$('questSub').textContent='Decorate your meadow, relax, or choose a game mode.';$('hamsterHint').textContent='A/D move · W jump · / chat';document.querySelector('.quest small').textContent='HOME';}
  let progress=null;if(phase==='controls')progress=[Math.min(2,t.left)+Math.min(2,t.right)+t.jumps.filter(Boolean).length,6,'Movement practice'];else if(phase==='terrain')progress=[Object.values(t.terrainDone).filter(Boolean).length,6,'Discoveries'];else if(phase==='wall-quest')progress=[Math.min(2,t.wallJumps)+(s.player.carrying?1:0),4,'Wall challenge'];else if(s.levelId==='tutorial-04'){const f=s.farm,stage=farmStage(f);progress=stage==='buy'?[f.starterBought,5,'Seeds purchased']:stage==='plant'?[f.planted,5,'Seeds planted']:stage==='grow'?[f.harvested,5,'Harvested']:[Math.min(f.sold,5),5,'Carrots sold'];} $('taskProgress').hidden=!progress;if(progress){$('taskProgressFill').style.width=Math.min(100,progress[0]/progress[1]*100)+'%';$('taskProgressText').textContent=Math.floor(progress[0])+' / '+progress[1]+' '+progress[2];}
- $('revealCaption').hidden=phase!=='reveal'||s.status!=='playing';$('revealCaption').textContent=t.revealTime<.7?'Great work!':t.revealTime<1.65?'A golden acorn appeared!':t.revealTime<2.6?'Where will you take it?':t.revealTime<3.55?'Your hamster hole!':'Collect the acorn and bring it home.';
+ $('revealCaption').hidden=true;$('revealCaption').textContent=t.revealTime<.7?'Great work!':t.revealTime<1.65?'A golden acorn appeared!':t.revealTime<2.6?'Where will you take it?':t.revealTime<3.55?'Your hamster hole!':'Collect the acorn and bring it home.';
     }else{$('tutorialDialog').hidden=true;}updateMentor(s);if(s.status!==lastStatus){lastStatus=s.status;$('nextTrail').hidden=s.status!=='won';$('roundRecap').hidden=s.status!=='won';if(s.status==='won'&&s.award){$('awardStars').textContent='★'.repeat(s.award.medals)+'☆'.repeat(3-s.award.medals);$('awardStats').textContent=`+${s.award.xp} XP · ${s.falls} falls · ${s.finish.toFixed(2)}s`;$('awardHint').textContent=s.assisted?'Clear earned · use no magic or mid-run tuning for bonus medals':`Speed medal ≤ ${s.award.target}s · Clean medal: zero falls`;}$('overlay').hidden=s.status==='playing';const data={paused:['☾','Paused','The forest can wait.','Resume'],won:['🏆','You Win!',s.newRecord?'New record! '+s.finish.toFixed(2)+' seconds.':'Completed in '+s.finish.toFixed(2)+' seconds.','Play again'],lost:['⌛','Time’s Up!','Another adventure awaits.','Try again']}[s.status];if(data){$('modalMark').textContent=data[0];$('modalTitle').textContent=data[1];$('modalText').textContent=data[2];$('modalPrimary').textContent=data[3];}}},debugVisible:()=>$('debug').hidden===false,debugText:t=>$('debug').textContent=t};}
 
 // ===== hamster.js =====
