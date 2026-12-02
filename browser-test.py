@@ -10,13 +10,20 @@ auto_tick = "if(state.status==='playing'&&!ui.menuOpen()&&!farmUI?.isOpen()&&!ch
 assert html.count(auto_tick) == 1, 'The standalone game loop changed'
 html = html.replace(auto_tick, "if(false){acc+=dt;")
 html=html.replace(needle,needle+'''
-  globalThis.__tutorialTest={state:()=>({status:state.status,mode:state.mode,tutorial:state.tutorial,p:state.player,cam:{...cam}}),advance:n=>{for(let i=0;i<n;i++)tick();ui.update(state);},rig:{spawnPlayer,bodyRect,createHamsterRig,drawHamsterRig,config}};
+  globalThis.__tutorialTest={state:()=>({status:state.status,mode:state.mode,tutorial:state.tutorial,p:state.player,cam:{...cam},developerAppearance:!!developerSkin}),advance:n=>{for(let i=0;i<n;i++)tick();ui.update(state);},rig:{spawnPlayer,bodyRect,createHamsterRig,drawHamsterRig,localDeveloperSkin,config}};
 ''')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     page=browser.new_page(viewport={'width':1280,'height':800});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.evaluate("""() => { window.__paintedDeveloperFur=false; const fill=CanvasRenderingContext2D.prototype.fill;
+      CanvasRenderingContext2D.prototype.fill=function(...args){if(this.fillStyle==='#6870aa')window.__paintedDeveloperFur=true;return fill.apply(this,args);}; }""")
     page.set_content(html);page.wait_for_function("document.getElementById('loading').hidden")
     state=lambda:page.evaluate('window.__tutorialTest.state()')
+    developer_enabled='const LOCAL_IS_DEVELOPER=true;' in html and 'const LOCAL_DEVELOPER_APPEARANCE_ENABLED=true;' in html
+    assert state()['developerAppearance']==developer_enabled
+    if developer_enabled:page.wait_for_function("window.__paintedDeveloperFur")
+    else:assert not page.evaluate('window.__paintedDeveloperFur')
+    assert 'skin' not in state()['p'] and 'isDeveloper' not in state()['p']
     def advance(n):page.evaluate('(n)=>window.__tutorialTest.advance(n)',n)
     def hold(k,n):
         page.keyboard.down(k);advance(n);page.keyboard.up(k)
@@ -63,7 +70,7 @@ with sync_playwright() as p:
     page.keyboard.press('r');assert state()['tutorial']['phase']=='terrain-intro';assert not state()['tutorial']['foodVisible']
     page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(200);assert page.locator('#tutorialNext').is_visible();assert page.locator('[data-touch=jump]').is_visible();assert not errors,errors
     page.evaluate('''() => {
-      const {spawnPlayer, bodyRect, createHamsterRig, drawHamsterRig, config} = window.__tutorialTest.rig;
+      const {spawnPlayer, bodyRect, createHamsterRig, drawHamsterRig, localDeveloperSkin, config} = window.__tutorialTest.rig;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 128;
       const ctx = canvas.getContext('2d', {willReadFrequently: true});
@@ -72,6 +79,18 @@ with sync_playwright() as p:
         hat: {color: '#714f83'}, clothing: {id: 'dress', color: '#dc87a4'},
         accessory: {color: '#f5c563'}};
       const collision = JSON.stringify(bodyRect(player));
+      const developer = localDeveloperSkin({isDeveloper:true,enabled:true});
+      if (!developer || localDeveloperSkin({isDeveloper:false,enabled:true})) {
+        throw Error('Developer appearance flag is not local and explicit');
+      }
+      ctx.clearRect(0,0,128,128);
+      drawHamsterRig(ctx,player,config,null,{time:.1,skin});
+      const normalPixels=ctx.getImageData(0,0,128,128).data.slice();
+      ctx.clearRect(0,0,128,128);
+      drawHamsterRig(ctx,player,config,null,{time:.1,skin:developer});
+      const developerPixels=ctx.getImageData(0,0,128,128).data;
+      if (normalPixels.every((value,index)=>value===developerPixels[index])) throw Error('Developer art is not distinct');
+      if (JSON.stringify(bodyRect(player))!==collision) throw Error('Appearance changed collision bounds');
       const cases = [
         ['idle', {}], ['walk', {vx: 80}], ['run', {vx: config.maxSpeed}],
         ['jump', {onGround: false, vy: -350}],
@@ -82,28 +101,31 @@ with sync_playwright() as p:
         ['dance', {}, 'laughing'], ['celebrate', {}, 'cheer'], ['cry', {}, 'crying'],
         ['vine', {onGround: false, vineId: 'vine'}], ['roll', {rolling: true}],
       ];
-      const rig = createHamsterRig();
-      for (const [clip, motion, emote] of cases) {
-        const sample = Object.freeze({...player, ...motion});
-        for (let frame = 0; frame < (emote ? 12 : 1); frame++) {
-          drawHamsterRig(ctx, sample, config, rig, {dt: 1/60, skin, emote});
-        }
-        if (rig.clip !== clip) throw Error('Expected ' + clip + ', got ' + rig.clip);
-        if (JSON.stringify(bodyRect(sample)) !== collision) throw Error('Collision bounds changed');
-        ctx.clearRect(0, 0, 128, 128);
-        drawHamsterRig(ctx, sample, config, null, {clip, time: .15, skin});
-        const pixels = ctx.getImageData(0, 0, 128, 128).data;
-        if (!pixels.some((alpha, index) => index % 4 === 3 && alpha > 0)) {
-          throw Error('Blank frame for ' + clip);
+      for (const appearance of [skin,developer]) {
+        const rig = createHamsterRig();
+        for (const [clip, motion, emote] of cases) {
+          const sample = Object.freeze({...player, ...motion});
+          for (let frame = 0; frame < (emote ? 12 : 1); frame++) {
+            drawHamsterRig(ctx, sample, config, rig, {dt: 1/60, skin:appearance, emote});
+          }
+          if (rig.clip !== clip) throw Error('Expected ' + clip + ', got ' + rig.clip);
+          if (JSON.stringify(bodyRect(sample)) !== collision) throw Error('Collision bounds changed');
+          ctx.clearRect(0, 0, 128, 128);
+          drawHamsterRig(ctx, sample, config, null, {clip, time: .15, skin:appearance});
+          const pixels = ctx.getImageData(0, 0, 128, 128).data;
+          if (!pixels.some((alpha, index) => index % 4 === 3 && alpha > 0)) {
+            throw Error('Blank frame for ' + clip);
+          }
         }
       }
-      // A spin must fit above the feet pivot, even with all layers equipped.
-      for (const facing of [-1, 1]) {
+      // A spin must fit above the feet pivot with earned or developer layers.
+      for (const rollSkin of [skin,developer]) for (const facing of [-1, 1]) {
+        const rig = createHamsterRig();
         for (let frame = 0; frame < 32; frame++) {
           ctx.clearRect(0, 0, 128, 128);
           const sample = Object.freeze({...player, facing, rolling: true, carrying: true,
             rotation: frame * Math.PI / 16});
-          drawHamsterRig(ctx, sample, config, rig, {dt: 1/60, skin});
+          drawHamsterRig(ctx, sample, config, rig, {dt: 1/60, skin:rollSkin});
           const belowFeet = ctx.getImageData(0, player.y + 1, 128, 128 - player.y - 1).data;
           if (belowFeet.some((alpha, index) => index % 4 === 3 && alpha >= 128)) {
             throw Error('Opaque roll art crossed the floor at frame ' + frame);

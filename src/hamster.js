@@ -126,7 +126,11 @@ function hamsterArt() {
     nose: new Path2D('M2 -3 Q4 -5 8 -4 Q11 -3 9 -1 Q7 2 5 0 Z'),
     shirt: new Path2D('M-15 -21 Q0 -13 15 -21 L17 -10 Q14 -4 0 -4 Q-13 -4 -17 -10 Z'),
     dress: new Path2D('M-14 -22 Q0 -14 14 -22 L19 -6 Q0 1 -19 -6 Z'),
+    developerCape: new Path2D('M-13 -27 Q-22 -21 -18 -5 Q-11 -1 0 -5 Q11 -1 18 -5 Q21 -21 12 -27 Q0 -19 -13 -27 Z'),
+    developerMantle: new Path2D('M-15 -25 Q0 -16 15 -25 L17 -17 Q0 -10 -17 -17 Z'),
     cap: new Path2D('M-12 -18 Q-11 -30 2 -30 Q12 -30 13 -18 Z'),
+    developerCrown: new Path2D('M-12 -18 L-14 -29 L-6 -24 L0 -33 L7 -24 L14 -30 L12 -18 Z'),
+    developerStar: new Path2D('M0 -5 L1.7 -1.8 L5 -1.5 L2.5 .9 L3.2 4.5 L0 2.8 L-3.2 4.5 L-2.5 .9 L-5 -1.5 L-1.7 -1.8 Z'),
     tear: new Path2D('M0 -3 Q5 3 0 4 Q-5 3 0 -3 Z'),
   };
 }
@@ -193,10 +197,12 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const step = name === 'roll' ? 0 : pose.step;
   oval(ctx,-9+stride,-3.5-Math.max(0,step),5.9,2.8,cream,outline,.05);
   oval(ctx,9-stride,-3.5-Math.max(0,-step),6.1,2.8,cream,outline,-.08);
+  if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerCape,skin.clothing.color,outline);
   shape(ctx,paths.body,fur,outline);
   shape(ctx,paths.bodyShade,'#6b333021');
   oval(ctx,2,-13,10,8.4,cream);
-  if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
+  if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerMantle,skin.clothing.accent,outline);
+  else if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
   if (player.carrying) {
     oval(ctx,5,-16,6,7,'#c57a46',outline,-.22);
     oval(ctx,4,-20,6.6,3.3,'#a06640',outline,-.22);
@@ -208,8 +214,12 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     if (!waving) paw(ctx,12,-17,arms.right,fur,cream);
   }
   if (skin.accessory) {
-    oval(ctx,3,-17,3,3,skin.accessory.color,outline);
-    oval(ctx,2.4,-17.7,.85,.85,'#fff4dc');
+    if (skin.accessory.id === 'developer-sigil') {
+      ctx.save();ctx.translate(3,-17);shape(ctx,paths.developerStar,skin.accessory.color,outline);ctx.restore();
+    } else {
+      oval(ctx,3,-17,3,3,skin.accessory.color,outline);
+      oval(ctx,2.4,-17.7,.85,.85,'#fff4dc');
+    }
   }
 
   ctx.save();
@@ -241,8 +251,13 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.stroke();
   if (face === 'surprised') oval(ctx,6,4,1.9,2.4,outline);
   if (skin.hat) {
-    shape(ctx,paths.cap,skin.hat.color,outline);
-    oval(ctx,1,-18,14.3,2.2,skin.hat.color,outline);
+    if (skin.hat.id === 'developer-crown') {
+      shape(ctx,paths.developerCrown,skin.hat.color,outline);
+      oval(ctx,0,-19,12.5,2,skin.hat.accent,outline);
+    } else {
+      shape(ctx,paths.cap,skin.hat.color,outline);
+      oval(ctx,1,-18,14.3,2.2,skin.hat.color,outline);
+    }
   }
   if (name === 'cry') {
     ctx.save();

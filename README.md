@@ -72,3 +72,21 @@ expressions follow the head. Eye styles, expression presets and the pendant
 are available in the preview. Equipping those additions in the shop awaits a
 future inventory update. The renderer reads the existing physics state and
 keeps its animation clock and pose separate from simulation and replays.
+
+## Private developer appearance
+
+Authenticate GitHub CLI as the repository owner, then run
+`python build-developer.py` to create `Animalia_Developer_Play.html`. The
+packager verifies the `nicojano200-stack` GitHub login and flips the private
+build's `isDeveloper` and appearance flags. Only its local-player render call
+uses the exclusive cape, crown, sigil and palette. Run
+`python build-developer.py --enabled false` to build the same owner-verified
+file with the appearance disabled. Reload after rebuilding.
+
+The ordinary website and `build-standalone.py` never set the developer flag.
+Tutorial guides, replay ghosts, the animation preview and atlas exports always
+render the normal hamster. The developer setting is absent from player state,
+saves, physics, collision and replay frames. Animalia currently has no account
+authentication, multiplayer server or remote-player transport, so the local
+flag grants no server authority. Anyone holding the generated developer HTML
+can display its appearance locally, so keep that output private.

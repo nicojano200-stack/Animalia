@@ -2,6 +2,7 @@ import {createTutorial,advanceTutorial,advanceReveal,revealPose,advanceTerrain,b
 import {loadFarm,saveFarm,farmAction,farmStage,farmRemaining,farmClock,SHOP_ITEMS,RESOURCE_ITEMS,DECOR_ITEMS,decorAvailable,createFarmUI,onboardingLevel,onboardingDone,canEnterOnboarding,completeOnboardingLesson} from './economy.js';
 import {config,STEP,DEFAULT_CONFIG} from './config.js';
 import {createHamsterRig,drawHamsterRig} from './hamster.js';
+import {localDeveloperSkin} from './local-character.js';
 import {createInput,emptyInput} from './input.js';
 import {spawnPlayer,updatePlayer} from './player.js';
 import {loadLevel,LEVELS,LEVEL_FILES} from './level.js';
@@ -42,7 +43,7 @@ function drawObstacleGuide(ctx,b){if(!b.motion)return;const x=b.x+b.w/2,y=b.y+b.
 function drawCrumbleWarning(ctx,b){if(b.kind!=='crumble'||b.crumbleAge===undefined)return;const left=clamp(1-b.crumbleAge/Math.max(.001,config.crumbleDelay),0,1);rounded(ctx,b.x+5,b.y+b.h+5,b.w-10,5,2,'#68434e');if(left>0)rounded(ctx,b.x+5,b.y+b.h+5,(b.w-10)*left,5,2,left<.35?'#ff8f92':'#ffda91');}
 function drawHazard(ctx,b){if(b.h<=20)return;ctx.save();const base=b.y+b.h;const grad=ctx.createLinearGradient(0,b.y,0,base);grad.addColorStop(0,'#e0a1bc');grad.addColorStop(.42,'#9e668b');grad.addColorStop(1,'#52384f');const n=Math.max(1,Math.ceil(b.w/20));const width=b.w/n;for(let i=0;i<n;i++){const x=b.x+i*width;ctx.beginPath();ctx.moveTo(x,base);ctx.quadraticCurveTo(x+width*.25,b.y+11,x+width*.5,b.y);ctx.quadraticCurveTo(x+width*.75,b.y+11,x+width,base);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle='#603e5c';ctx.lineWidth=1.5;ctx.stroke();line(ctx,[[x+width*.45,b.y+8],[x+width*.26,base-6]],'#f1c2c6aa',1.4);}rounded(ctx,b.x,base-5,b.w,7,3,'#6a4b63');ctx.restore();}
 function drawHomeDecoration(ctx,id,x,y){ctx.save();ctx.translate(x,y);if(id==='flowerpot'){rounded(ctx,-15,-23,30,23,5,'#bd764c','#72452c');rounded(ctx,-18,-27,36,7,3,'#e7a06a','#72452c');line(ctx,[[0,-27],[0,-48]],'#58803b',3);ellipse(ctx,-7,-36,8,4,'#83ba55');ellipse(ctx,8,-40,8,4,'#83ba55');for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ellipse(ctx,Math.cos(a)*9,-51+Math.sin(a)*9,6,6,'#f4a3be','#b56b89');}ellipse(ctx,0,-51,5,5,'#ffda7c');}else if(id==='bench'){rounded(ctx,-30,-34,60,12,4,'#b98250','#68452e');rounded(ctx,-30,-19,60,9,3,'#d3a16b','#68452e');line(ctx,[[-23,-11],[-23,0],[23,0],[23,-11]],'#795034',5);}else if(id==='lantern'){line(ctx,[[0,0],[0,-70],[20,-70],[20,-60]],'#845634',5);rounded(ctx,9,-59,22,27,5,'#ffd47a','#9b6334');line(ctx,[[20,-57],[20,-34]],'#b17a3d',2);ellipse(ctx,20,-46,7,8,'#fff1b3');}ctx.restore();}
-export async function boot(){let level=await loadLevel();const bg=createBackground();let quality=matchMedia('(pointer: coarse)').matches?'medium':'high';try{quality=localStorage.getItem('animalia.quality')||quality;}catch{}if(!['low','medium','high'].includes(quality))quality='high';let cameraMode='overview',showRoute=false;try{cameraMode=localStorage.getItem('animalia.maze.camera')==='follow'?'follow':'overview';}catch{}let changing=false;const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),input=createInput(()=>ui?.chatOpen()??false),audio=createAudio(),cam=createCamera();const emoteImages=loadEmoteImages();let hamsterAnimator=createHamsterRig();let particles=[],previous, state, pointer=null, ui, last=performance.now(),acc=0, fps=60, visualTime=0, elapsed=0;let cssW=innerWidth,cssH=innerHeight,dpr=1,baseScale=1,revealStart=null;
+export async function boot(){let level=await loadLevel();const bg=createBackground();let quality=matchMedia('(pointer: coarse)').matches?'medium':'high';try{quality=localStorage.getItem('animalia.quality')||quality;}catch{}if(!['low','medium','high'].includes(quality))quality='high';let cameraMode='overview',showRoute=false;try{cameraMode=localStorage.getItem('animalia.maze.camera')==='follow'?'follow':'overview';}catch{}let changing=false;const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),input=createInput(()=>ui?.chatOpen()??false),audio=createAudio(),cam=createCamera();const emoteImages=loadEmoteImages(),developerSkin=localDeveloperSkin();let hamsterAnimator=createHamsterRig();let particles=[],previous, state, pointer=null, ui, last=performance.now(),acc=0, fps=60, visualTime=0, elapsed=0;let cssW=innerWidth,cssH=innerHeight,dpr=1,baseScale=1,revealStart=null;
   // Storage may be denied in private/file preview contexts; keep this session playable.
   const memoryStore=new Map();let adventureStore;try{adventureStore=localStorage;}catch{adventureStore={getItem:k=>memoryStore.get(k)??null,setItem:(k,v)=>memoryStore.set(k,String(v))};}
   let farm=loadFarm(adventureStore),farmUI=null,decorMode=null;
@@ -130,10 +131,13 @@ export async function boot(){let level=await loadLevel();const bg=createBackgrou
     ctx.save();
     ctx.translate(p.x,p.y);
     ctx.scale(p.scale||1,p.scale||1);
+    // This is the only developer override. It affects this browser's local
+    // player drawing only. Ghosts above, future remote players, and serialized
+    // state continue through the ordinary hamster representation.
     drawHamsterRig(ctx,{...p,x:0,y:0},config,hamsterAnimator,{
       dt: state.status==='playing'&&!ui.menuOpen()&&!changing ? dt : 0,
       emote: state.bubble?.face,
-      skin,
+      skin: developerSkin||skin,
     });
     ctx.restore();
     ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff3d8';ctx.strokeStyle='#68504e';ctx.lineWidth=3;ctx.strokeText('You',p.x,p.y-64*(p.scale||1));ctx.fillText('You',p.x,p.y-64*(p.scale||1));

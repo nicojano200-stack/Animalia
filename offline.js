@@ -172,7 +172,7 @@ function updatePlayer(previous,input,world,c,dt){
 // ===== level.js =====
 // JSON maps are embedded by build-offline.py for file://; served versions use fetch.
 const LEVEL_FILES=['tutorial-01','tutorial-02','tutorial-03','tutorial-04','home'];
-const LEVELS=/* MAP_DATA_START */ [{"id":"tutorial-01","name":"Tutorial 01","theme":"First Jump","difficulty":"Easy","practice":true,"width":1800,"height":540,"spawn":{"x":850,"y":390},"platforms":[{"id":"ground","x":0,"y":390,"w":1800,"h":150,"kind":"wood"},{"id":"jump-block","x":1100,"y":320,"w":120,"h":70,"kind":"wood"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[],"acorn":{"x":1510,"y":361},"hole":{"x":270,"y":344,"floor":390},"jumpTargets":[{"x":1000,"y":390,"radius":85,"platform":"ground"},{"x":1160,"y":320,"radius":58,"platform":"jump-block"}]},{"id":"tutorial-02","name":"Tutorial 02","theme":"Meadow Discovery","difficulty":"Easy","practice":true,"terrainLesson":true,"width":2200,"height":540,"spawn":{"x":250,"y":390},"platforms":[{"id":"grass","x":0,"y":390,"w":840,"h":150,"kind":"grass"},{"id":"ice","x":840,"y":390,"w":360,"h":150,"kind":"ice"},{"id":"spring","x":1200,"y":390,"w":120,"h":150,"kind":"spring","style":"purple"},{"id":"chocolate","x":1320,"y":390,"w":400,"h":150,"kind":"honey","style":"chocolate"},{"id":"wood","x":1720,"y":390,"w":480,"h":150,"kind":"wood","style":"bare"}],"hazards":[],"checkpoints":[],"vines":[{"x":250,"y":115,"length":145,"amplitude":0.11,"period":3}],"signs":[{"x":250,"y":390,"label":"VINE \u00b7 A/D + W"},{"x":550,"y":390,"label":"GRASS"},{"x":1020,"y":390,"label":"ICE"},{"x":1260,"y":390,"label":"BOUNCE!"},{"x":1520,"y":390,"label":"CHOCOLATE"},{"x":1950,"y":390,"label":"WOOD"}]},{"id":"tutorial-03","name":"Tutorial 03","theme":"Wall Jump","difficulty":"Easy","practice":true,"wallLesson":true,"width":960,"height":790,"spawn":{"x":480,"y":680},"platforms":[{"id":"ground","x":0,"y":680,"w":960,"h":110,"kind":"grass"},{"id":"left-wall","x":280,"y":225,"w":130,"h":455,"kind":"wall"},{"id":"right-wall","x":550,"y":225,"w":130,"h":455,"kind":"wall"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[{"x":480,"y":225,"label":"ACORN SUMMIT"},{"x":200,"y":680,"label":"WALL JUMP"}],"acorn":{"x":480,"y":200},"hole":{"x":480,"y":634,"floor":680}},{"id":"tutorial-04","name":"Tutorial 04","theme":"Little Farmer","difficulty":"Easy","practice":true,"farmLesson":true,"width":1400,"height":540,"spawn":{"x":420,"y":390},"platforms":[{"id":"ground","x":0,"y":390,"w":1400,"h":150,"kind":"grass"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[{"x":420,"y":390,"label":"LITTLE FARMER"}],"farmPlots":[{"x":620,"y":390},{"x":745,"y":390},{"x":870,"y":390},{"x":995,"y":390},{"x":1120,"y":390}]},{"id":"home","name":"Home","theme":"My Meadow","practice":true,"homeArea":true,"width":1600,"height":540,"spawn":{"x":500,"y":390},"platforms":[{"id":"ground","x":0,"y":390,"w":1600,"h":150,"kind":"grass"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[]}] /* MAP_DATA_END */;
+const LEVELS=/* MAP_DATA_START */ [{"id":"tutorial-01","name":"Tutorial 01","theme":"First Jump","difficulty":"Easy","practice":true,"width":1800,"height":540,"spawn":{"x":850,"y":390},"platforms":[{"id":"ground","x":0,"y":390,"w":1800,"h":150,"kind":"wood"},{"id":"jump-block","x":1100,"y":320,"w":120,"h":70,"kind":"wood"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[],"acorn":{"x":1510,"y":361},"hole":{"x":270,"y":344,"floor":390},"jumpTargets":[{"x":1000,"y":390,"radius":85,"platform":"ground"},{"x":1160,"y":320,"radius":58,"platform":"jump-block"}]},{"id":"tutorial-02","name":"Tutorial 02","theme":"Meadow Discovery","difficulty":"Easy","practice":true,"terrainLesson":true,"width":2200,"height":540,"spawn":{"x":250,"y":390},"platforms":[{"id":"grass","x":0,"y":390,"w":840,"h":150,"kind":"grass"},{"id":"ice","x":840,"y":390,"w":360,"h":150,"kind":"ice"},{"id":"spring","x":1200,"y":390,"w":120,"h":150,"kind":"spring","style":"purple"},{"id":"chocolate","x":1320,"y":390,"w":400,"h":150,"kind":"honey","style":"chocolate"},{"id":"wood","x":1720,"y":390,"w":480,"h":150,"kind":"wood","style":"bare"}],"hazards":[],"checkpoints":[],"vines":[{"x":250,"y":115,"length":145,"amplitude":0.11,"period":3}],"signs":[{"x":250,"y":390,"label":"VINE · A/D + W"},{"x":550,"y":390,"label":"GRASS"},{"x":1020,"y":390,"label":"ICE"},{"x":1260,"y":390,"label":"BOUNCE!"},{"x":1520,"y":390,"label":"CHOCOLATE"},{"x":1950,"y":390,"label":"WOOD"}]},{"id":"tutorial-03","name":"Tutorial 03","theme":"Wall Jump","difficulty":"Easy","practice":true,"wallLesson":true,"width":960,"height":790,"spawn":{"x":480,"y":680},"platforms":[{"id":"ground","x":0,"y":680,"w":960,"h":110,"kind":"grass"},{"id":"left-wall","x":280,"y":225,"w":130,"h":455,"kind":"wall"},{"id":"right-wall","x":550,"y":225,"w":130,"h":455,"kind":"wall"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[{"x":480,"y":225,"label":"ACORN SUMMIT"},{"x":200,"y":680,"label":"WALL JUMP"}],"acorn":{"x":480,"y":200},"hole":{"x":480,"y":634,"floor":680}},{"id":"tutorial-04","name":"Tutorial 04","theme":"Little Farmer","difficulty":"Easy","practice":true,"farmLesson":true,"width":1400,"height":540,"spawn":{"x":420,"y":390},"platforms":[{"id":"ground","x":0,"y":390,"w":1400,"h":150,"kind":"grass"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[{"x":420,"y":390,"label":"LITTLE FARMER"}],"farmPlots":[{"x":620,"y":390},{"x":745,"y":390},{"x":870,"y":390},{"x":995,"y":390},{"x":1120,"y":390}]},{"id":"home","name":"Home","theme":"My Meadow","practice":true,"homeArea":true,"width":1600,"height":540,"spawn":{"x":500,"y":390},"platforms":[{"id":"ground","x":0,"y":390,"w":1600,"h":150,"kind":"grass"}],"hazards":[],"checkpoints":[],"vines":[],"signs":[]}] /* MAP_DATA_END */;
 const FALLBACK_LEVEL=LEVELS[0];
 async function loadLevel(id=LEVEL_FILES[0]) {
   const index=Math.max(0,LEVEL_FILES.indexOf(id));
@@ -745,7 +745,11 @@ function hamsterArt() {
     nose: new Path2D('M2 -3 Q4 -5 8 -4 Q11 -3 9 -1 Q7 2 5 0 Z'),
     shirt: new Path2D('M-15 -21 Q0 -13 15 -21 L17 -10 Q14 -4 0 -4 Q-13 -4 -17 -10 Z'),
     dress: new Path2D('M-14 -22 Q0 -14 14 -22 L19 -6 Q0 1 -19 -6 Z'),
+    developerCape: new Path2D('M-13 -27 Q-22 -21 -18 -5 Q-11 -1 0 -5 Q11 -1 18 -5 Q21 -21 12 -27 Q0 -19 -13 -27 Z'),
+    developerMantle: new Path2D('M-15 -25 Q0 -16 15 -25 L17 -17 Q0 -10 -17 -17 Z'),
     cap: new Path2D('M-12 -18 Q-11 -30 2 -30 Q12 -30 13 -18 Z'),
+    developerCrown: new Path2D('M-12 -18 L-14 -29 L-6 -24 L0 -33 L7 -24 L14 -30 L12 -18 Z'),
+    developerStar: new Path2D('M0 -5 L1.7 -1.8 L5 -1.5 L2.5 .9 L3.2 4.5 L0 2.8 L-3.2 4.5 L-2.5 .9 L-5 -1.5 L-1.7 -1.8 Z'),
     tear: new Path2D('M0 -3 Q5 3 0 4 Q-5 3 0 -3 Z'),
   };
 }
@@ -812,10 +816,12 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const step = name === 'roll' ? 0 : pose.step;
   oval(ctx,-9+stride,-3.5-Math.max(0,step),5.9,2.8,cream,outline,.05);
   oval(ctx,9-stride,-3.5-Math.max(0,-step),6.1,2.8,cream,outline,-.08);
+  if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerCape,skin.clothing.color,outline);
   shape(ctx,paths.body,fur,outline);
   shape(ctx,paths.bodyShade,'#6b333021');
   oval(ctx,2,-13,10,8.4,cream);
-  if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
+  if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerMantle,skin.clothing.accent,outline);
+  else if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
   if (player.carrying) {
     oval(ctx,5,-16,6,7,'#c57a46',outline,-.22);
     oval(ctx,4,-20,6.6,3.3,'#a06640',outline,-.22);
@@ -827,8 +833,12 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     if (!waving) paw(ctx,12,-17,arms.right,fur,cream);
   }
   if (skin.accessory) {
-    oval(ctx,3,-17,3,3,skin.accessory.color,outline);
-    oval(ctx,2.4,-17.7,.85,.85,'#fff4dc');
+    if (skin.accessory.id === 'developer-sigil') {
+      ctx.save();ctx.translate(3,-17);shape(ctx,paths.developerStar,skin.accessory.color,outline);ctx.restore();
+    } else {
+      oval(ctx,3,-17,3,3,skin.accessory.color,outline);
+      oval(ctx,2.4,-17.7,.85,.85,'#fff4dc');
+    }
   }
 
   ctx.save();
@@ -860,8 +870,13 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.stroke();
   if (face === 'surprised') oval(ctx,6,4,1.9,2.4,outline);
   if (skin.hat) {
-    shape(ctx,paths.cap,skin.hat.color,outline);
-    oval(ctx,1,-18,14.3,2.2,skin.hat.color,outline);
+    if (skin.hat.id === 'developer-crown') {
+      shape(ctx,paths.developerCrown,skin.hat.color,outline);
+      oval(ctx,0,-19,12.5,2,skin.hat.accent,outline);
+    } else {
+      shape(ctx,paths.cap,skin.hat.color,outline);
+      oval(ctx,1,-18,14.3,2.2,skin.hat.color,outline);
+    }
   }
   if (name === 'cry') {
     ctx.save();
@@ -881,7 +896,32 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.restore();
 }
 
+// ===== local-character.js =====
+// Local presentation only. This module must never be used to build player,
+// replay, save, or network state. Normal and remote players stay hamsters.
+const LOCAL_IS_DEVELOPER=false;
+const LOCAL_DEVELOPER_APPEARANCE_ENABLED=false;
+const DEVELOPER_CHARACTER_SKIN = Object.freeze({
+  fur: '#6870aa',
+  cream: '#f3ead1',
+  eyes: '#35d5cb',
+  eyeStyle: 'narrow',
+  clothing: Object.freeze({id: 'developer-cape', color: '#59376f', accent: '#edc765'}),
+  hat: Object.freeze({id: 'developer-crown', color: '#f2c85b', accent: '#71e1d1'}),
+  accessory: Object.freeze({id: 'developer-sigil', color: '#70e0d1'}),
+});
+
+// The owner-authenticated private packager flips these build-local constants.
+// The public website and ordinary standalone keep both false.
+function localDeveloperSkin(setting={
+  isDeveloper:LOCAL_IS_DEVELOPER,
+  enabled:LOCAL_DEVELOPER_APPEARANCE_ENABLED,
+}) {
+  return setting?.isDeveloper===true&&setting?.enabled===true?DEVELOPER_CHARACTER_SKIN:null;
+}
+
 // ===== main.js =====
+
 
 
 
@@ -926,7 +966,7 @@ function drawObstacleGuide(ctx,b){if(!b.motion)return;const x=b.x+b.w/2,y=b.y+b.
 function drawCrumbleWarning(ctx,b){if(b.kind!=='crumble'||b.crumbleAge===undefined)return;const left=clamp(1-b.crumbleAge/Math.max(.001,config.crumbleDelay),0,1);rounded(ctx,b.x+5,b.y+b.h+5,b.w-10,5,2,'#68434e');if(left>0)rounded(ctx,b.x+5,b.y+b.h+5,(b.w-10)*left,5,2,left<.35?'#ff8f92':'#ffda91');}
 function drawHazard(ctx,b){if(b.h<=20)return;ctx.save();const base=b.y+b.h;const grad=ctx.createLinearGradient(0,b.y,0,base);grad.addColorStop(0,'#e0a1bc');grad.addColorStop(.42,'#9e668b');grad.addColorStop(1,'#52384f');const n=Math.max(1,Math.ceil(b.w/20));const width=b.w/n;for(let i=0;i<n;i++){const x=b.x+i*width;ctx.beginPath();ctx.moveTo(x,base);ctx.quadraticCurveTo(x+width*.25,b.y+11,x+width*.5,b.y);ctx.quadraticCurveTo(x+width*.75,b.y+11,x+width,base);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle='#603e5c';ctx.lineWidth=1.5;ctx.stroke();line(ctx,[[x+width*.45,b.y+8],[x+width*.26,base-6]],'#f1c2c6aa',1.4);}rounded(ctx,b.x,base-5,b.w,7,3,'#6a4b63');ctx.restore();}
 function drawHomeDecoration(ctx,id,x,y){ctx.save();ctx.translate(x,y);if(id==='flowerpot'){rounded(ctx,-15,-23,30,23,5,'#bd764c','#72452c');rounded(ctx,-18,-27,36,7,3,'#e7a06a','#72452c');line(ctx,[[0,-27],[0,-48]],'#58803b',3);ellipse(ctx,-7,-36,8,4,'#83ba55');ellipse(ctx,8,-40,8,4,'#83ba55');for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ellipse(ctx,Math.cos(a)*9,-51+Math.sin(a)*9,6,6,'#f4a3be','#b56b89');}ellipse(ctx,0,-51,5,5,'#ffda7c');}else if(id==='bench'){rounded(ctx,-30,-34,60,12,4,'#b98250','#68452e');rounded(ctx,-30,-19,60,9,3,'#d3a16b','#68452e');line(ctx,[[-23,-11],[-23,0],[23,0],[23,-11]],'#795034',5);}else if(id==='lantern'){line(ctx,[[0,0],[0,-70],[20,-70],[20,-60]],'#845634',5);rounded(ctx,9,-59,22,27,5,'#ffd47a','#9b6334');line(ctx,[[20,-57],[20,-34]],'#b17a3d',2);ellipse(ctx,20,-46,7,8,'#fff1b3');}ctx.restore();}
-async function boot(){let level=await loadLevel();const bg=createBackground();let quality=matchMedia('(pointer: coarse)').matches?'medium':'high';try{quality=localStorage.getItem('animalia.quality')||quality;}catch{}if(!['low','medium','high'].includes(quality))quality='high';let cameraMode='overview',showRoute=false;try{cameraMode=localStorage.getItem('animalia.maze.camera')==='follow'?'follow':'overview';}catch{}let changing=false;const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),input=createInput(()=>ui?.chatOpen()??false),audio=createAudio(),cam=createCamera();const emoteImages=loadEmoteImages();let hamsterAnimator=createHamsterRig();let particles=[],previous, state, pointer=null, ui, last=performance.now(),acc=0, fps=60, visualTime=0, elapsed=0;let cssW=innerWidth,cssH=innerHeight,dpr=1,baseScale=1,revealStart=null;
+async function boot(){let level=await loadLevel();const bg=createBackground();let quality=matchMedia('(pointer: coarse)').matches?'medium':'high';try{quality=localStorage.getItem('animalia.quality')||quality;}catch{}if(!['low','medium','high'].includes(quality))quality='high';let cameraMode='overview',showRoute=false;try{cameraMode=localStorage.getItem('animalia.maze.camera')==='follow'?'follow':'overview';}catch{}let changing=false;const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),input=createInput(()=>ui?.chatOpen()??false),audio=createAudio(),cam=createCamera();const emoteImages=loadEmoteImages(),developerSkin=localDeveloperSkin();let hamsterAnimator=createHamsterRig();let particles=[],previous, state, pointer=null, ui, last=performance.now(),acc=0, fps=60, visualTime=0, elapsed=0;let cssW=innerWidth,cssH=innerHeight,dpr=1,baseScale=1,revealStart=null;
   // Storage may be denied in private/file preview contexts; keep this session playable.
   const memoryStore=new Map();let adventureStore;try{adventureStore=localStorage;}catch{adventureStore={getItem:k=>memoryStore.get(k)??null,setItem:(k,v)=>memoryStore.set(k,String(v))};}
   let farm=loadFarm(adventureStore),farmUI=null,decorMode=null;
@@ -1014,10 +1054,13 @@ async function boot(){let level=await loadLevel();const bg=createBackground();le
     ctx.save();
     ctx.translate(p.x,p.y);
     ctx.scale(p.scale||1,p.scale||1);
+    // This is the only developer override. It affects this browser's local
+    // player drawing only. Ghosts above, future remote players, and serialized
+    // state continue through the ordinary hamster representation.
     drawHamsterRig(ctx,{...p,x:0,y:0},config,hamsterAnimator,{
       dt: state.status==='playing'&&!ui.menuOpen()&&!changing ? dt : 0,
       emote: state.bubble?.face,
-      skin,
+      skin: developerSkin||skin,
     });
     ctx.restore();
     ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff3d8';ctx.strokeStyle='#68504e';ctx.lineWidth=3;ctx.strokeText('You',p.x,p.y-64*(p.scale||1));ctx.fillText('You',p.x,p.y-64*(p.scale||1));
