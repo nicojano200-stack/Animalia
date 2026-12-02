@@ -1032,7 +1032,7 @@ const playerSpriteRows=Object.freeze({idle:[0,1,8],walk:[2,3,8],run:[2,3,8],jump
 let playerSpriteImage=null;
 function playerSpriteAtlas(){
   if(typeof Image==='undefined')return null;
-  if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src='assets/hamster-player-hd.svg?v=3';}
+  if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src=globalThis.ANIMALIA_HD_PLAYER_ATLAS||'assets/hamster-player-hd.svg?v=3';}
   return playerSpriteImage.complete&&playerSpriteImage.naturalWidth===768&&playerSpriteImage.naturalHeight===1056?playerSpriteImage:null;
 }
 function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
@@ -1044,7 +1044,7 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const left=facing===-1;
   let row=rows[left?1:0],frame=0,count=rows[2],phase=0;
   const rate=name==='walk'?10:name==='run'?16:12;
-  const unit=96,size=72,anchor=size*88/unit;
+  const unit=96,size=76,anchor=size*88/unit;
   const wrap=v=>((v%1)+1)%1;
   const moving=name==='walk'||name==='run';
   if(player.carrying&&name!=='roll'){
@@ -1065,6 +1065,11 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
     frame=Math.floor(phase*count);
   }
   ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  // Align the sprite to the physical canvas pixel grid without moving the player.
+  if(typeof ctx.getTransform==='function'){
+    const t=ctx.getTransform();
+    if(Math.abs(t.b)<1e-8&&Math.abs(t.c)<1e-8&&t.a&&t.d)ctx.translate((Math.round(t.e)-t.e)/t.a,(Math.round(t.f)-t.f)/t.d);
+  }
   // Outer rig already mirrors left; directional rows are authored facing left.
   // The carry row is right-facing only, so retain the outer mirror for that row.
   if(left&&row!==10)ctx.scale(-1,1);
@@ -1324,7 +1329,7 @@ async function boot(){let level=await loadLevel();const bg=createBackground();le
   restart();ui=createUI({tutorialNext,mentorLevel:()=>level,canChat:()=>!farmUI?.isOpen()&&!['intro','reveal','complete','terrain-intro','terrain-complete','wall-intro','wall-demo','wall-ready','wall-complete'].includes(state.tutorial?.phase),clearInput:()=>input.clear(),blockInput:v=>{if(v)farmUI?.close();input.setBlocked(v);},best:readBest,camera:v=>{if(v){cameraMode=v;try{localStorage.setItem('animalia.maze.camera',v);}catch{}resize();}return cameraMode;},route:v=>{showRoute=v;},quality:v=>{if(v){quality=v;try{localStorage.setItem('animalia.quality',v);}catch{}resize();}return quality;},level:chooseTrail,next:()=>chooseTrail(nextTrail()),profile:()=>profile,ghost:v=>{if(v!==undefined){ghostEnabled=v;try{adventureStore.setItem('animalia.ghost.enabled',String(v));}catch{}}return ghostEnabled;},restart,mode,pause,primary:()=>state.status==='paused'?pause():restart(),mute:()=>audio.toggle(),emote:triggerEmote,select,number:i=>state.mode==='shaman'?select(i):triggerEmote(i),chat:msg=>{state.bubble=makeBubble(msg);audio.play('emote');},configChange:k=>{if(k==='roundSeconds'&&!level.practice)state.time=Math.max(0,config.roundSeconds-elapsed);}});ui.update(state);farmUI=createFarmUI({beforeOpen:()=>{ui.closeChat();ui.closeMenus();},active:()=>!!(level.farmLesson||level.homeArea)&&state.status==='playing',isHome:()=>!!level.homeArea,goGarden:()=>chooseTrail('tutorial-04'),startDecor:id=>{if(!level.homeArea||!decorAvailable(farm,id))return;decorMode=id;input.clear();ui.showToast('Click grass to place '+DECOR_ITEMS.find(i=>i.id===id).name+'.');},state:()=>farm,block:v=>input.setBlocked(v),change:(action,arg)=>{const before=farmStage(farm);if(!farmAction(farm,action,arg))return false;saveFarm(adventureStore,farm);audio.play('pickup');if(before!=='done'&&farmStage(farm)==='done'){finishLesson();audio.play('win');burst(particles,'confetti',state.player.x,state.player.y-50,70);ui.showToast('Tutorial complete! Welcome to your home.');chooseTrail('home');}else if(action==='seed'&&farm.starterBought===5)ui.showToast('Five seeds purchased! Open Garden to plant.');return true;}});farmUI.render(farm);
   document.getElementById('decorPutAway').onclick=()=>{if(!level.homeArea)return;decorMode=decorMode==='remove'?null:'remove';input.clear();};document.getElementById('decorCancel').onclick=()=>{decorMode=null;};document.getElementById('decorShop').onclick=()=>{if(level.homeArea){decorMode=null;farmUI.openDecor();}};
   window.addEventListener('keydown',e=>{if(e.code==='Escape'&&decorMode&&!farmUI.isOpen()){decorMode=null;e.preventDefault();e.stopImmediatePropagation();}},true);
-  function resize(){const r=canvas.getBoundingClientRect();cssW=r.width;cssH=r.height;dpr=Math.min(window.devicePixelRatio||1,quality==='low'?1:quality==='medium'?1.5:2);canvas.width=Math.round(cssW*dpr);canvas.height=Math.round(cssH*dpr);resizeCamera(cam,cssW,cssH,level,cameraMode);baseScale=cam.scale;revealStart=null;updateCamera(cam,state.player,level,config,1);}
+  function resize(){const r=canvas.getBoundingClientRect();cssW=r.width;cssH=r.height;const nativeDpr=window.devicePixelRatio||1;const targetDpr=quality==='low'?1:quality==='medium'?Math.max(1.25,Math.min(nativeDpr,1.5)):Math.max(1.5,Math.min(nativeDpr,2.5));dpr=Math.min(targetDpr,Math.sqrt(8500000/Math.max(1,cssW*cssH)));canvas.width=Math.round(cssW*dpr);canvas.height=Math.round(cssH*dpr);resizeCamera(cam,cssW,cssH,level,cameraMode);baseScale=cam.scale;revealStart=null;updateCamera(cam,state.player,level,config,1);}
   window.addEventListener('resize',resize);resize();document.getElementById('loading').hidden=true;window.addEventListener('pointerdown',()=>audio.unlock(),{passive:true});window.addEventListener('keydown',()=>audio.unlock());window.addEventListener('blur',()=>{if(state.status==='playing')pause();});
   function pos(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}canvas.addEventListener('pointermove',e=>{pointer=pos(e);});canvas.addEventListener('pointerleave',()=>{pointer=null;});canvas.addEventListener('pointerdown',e=>{if(level.homeArea&&decorMode&&state.status==='playing'&&!farmUI.isOpen()&&!ui.menuOpen()&&!ui.chatOpen()){const a=pos(e),pt=screenToWorld(cam,a.x,a.y),x=Math.round(pt.x/10)*10;let changed=false;if(decorMode==='remove'){const i=farm.homeDecor.findIndex(d=>Math.abs(d.x-pt.x)<35&&pt.y>270&&pt.y<420);if(i>=0)changed=farmAction(farm,'putAwayDecor',i);}else if(Math.abs(pt.y-390)<85){changed=farmAction(farm,'placeDecor',{id:decorMode,x});if(changed&&!decorAvailable(farm,decorMode))decorMode=null;}if(changed){saveFarm(adventureStore,farm);audio.play('pickup');farmUI.render(farm);}else ui.showToast('Choose a clear patch of grass or an existing decoration.');return;}if(level.farmLesson&&state.status==='playing'&&farmStage(farm)!=='shop-guide'&&!farmUI?.isOpen()&&!ui.menuOpen()&&!ui.chatOpen()){const a=pos(e),pt=screenToWorld(cam,a.x,a.y),i=level.farmPlots.findIndex(q=>Math.abs(pt.x-q.x)<50&&Math.abs(pt.y-q.y)<75);if(i>=0){farmUI.clickPlot(i);return;}}if(state.status!=='playing'||state.mode!=='shaman'||['intro','reveal','complete','terrain-intro','terrain-complete','wall-intro','wall-demo','wall-ready','wall-complete'].includes(state.tutorial?.phase)||ui.chatOpen()||ui.menuOpen())return;pointer=pos(e);const p=screenToWorld(cam,pointer.x,pointer.y),o=previewObject(state.shaman,p.x,p.y,state.player.facing);if(placeObject(state.shaman,o,{...level,platforms:state.stage.platforms},state.player)){state.assisted=true;audio.play('place');burst(particles,'dust',p.x,p.y,13);}else ui.showToast('Not enough mana or space here.');});
   function tick(){if(state.status!=='playing'||changing)return;previous={...state.player};const t=state.tutorial;
