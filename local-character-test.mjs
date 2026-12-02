@@ -12,5 +12,6 @@ assert(Object.isFrozen(DEVELOPER_CHARACTER_SKIN.clothing));
 assert(Object.isFrozen(DEVELOPER_CHARACTER_SKIN.hat));
 assert(Object.isFrozen(DEVELOPER_CHARACTER_SKIN.accessory));
 assert.equal(DEVELOPER_CHARACTER_SKIN.clothing.id,'developer-cape');
-assert.equal(DEVELOPER_CHARACTER_SKIN.hat.id,'developer-crown');
+assert.equal(DEVELOPER_CHARACTER_SKIN.hat.id,'developer-goggles');
+assert.equal(DEVELOPER_CHARACTER_SKIN.variant,'dev-fox');
 console.log('PASS: developer appearance requires both local flags and exposes immutable render options.');
