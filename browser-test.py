@@ -16,7 +16,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     page=browser.new_page(viewport={'width':1280,'height':800});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.evaluate("""() => { window.__paintedDeveloperFur=false; const fill=CanvasRenderingContext2D.prototype.fill;
-      CanvasRenderingContext2D.prototype.fill=function(...args){if(this.fillStyle==='#6870aa')window.__paintedDeveloperFur=true;return fill.apply(this,args);}; }""")
+      CanvasRenderingContext2D.prototype.fill=function(...args){if(this.fillStyle==='#f1f5ff')window.__paintedDeveloperFur=true;return fill.apply(this,args);}; }""")
     page.set_content(html);page.wait_for_function("document.getElementById('loading').hidden")
     state=lambda:page.evaluate('window.__tutorialTest.state()')
     developer_enabled='const LOCAL_IS_DEVELOPER=true;' in html and 'const LOCAL_DEVELOPER_APPEARANCE_ENABLED=true;' in html
@@ -80,7 +80,7 @@ with sync_playwright() as p:
         accessory: {color: '#f5c563'}};
       const collision = JSON.stringify(bodyRect(player));
       const developer = localDeveloperSkin({isDeveloper:true,enabled:true});
-      if (!developer || localDeveloperSkin({isDeveloper:false,enabled:true})) {
+      if (!developer || developer.variant !== 'dev-fox' || localDeveloperSkin({isDeveloper:false,enabled:true})) {
         throw Error('Developer appearance flag is not local and explicit');
       }
       ctx.clearRect(0,0,128,128);
