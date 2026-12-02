@@ -401,10 +401,23 @@ const guideFoxRows=Object.freeze({
   wallSlide:[4,4,10],wallJump:[3,6,16],vine:[3,6,8],roll:[2,8,16]
 });
 let guideFoxImage=null;
+function loadGuideFoxImage(){
+  if(typeof Image==='undefined')return null;
+  if(!guideFoxImage){
+    const image=guideFoxImage=new Image();
+    image.decoding='async';
+    const fallback='assets/dev-fox-guide.svg?v=7';
+    let triedFallback=!globalThis.ANIMALIA_DEV_FOX_ATLAS;
+    image.onerror=()=>{if(!triedFallback){triedFallback=true;image.src=fallback;}};
+    image.src=globalThis.ANIMALIA_DEV_FOX_ATLAS||fallback;
+  }
+  return guideFoxImage;
+}
+// Start fetching before the first tutorial portrait is drawn.
+loadGuideFoxImage();
 function drawGuideFox(ctx,player,name,age,options,config){
-  if(typeof Image==='undefined'||!globalThis.ANIMALIA_DEV_FOX_ATLAS)return false;
-  if(!guideFoxImage){guideFoxImage=new Image();guideFoxImage.decoding='async';guideFoxImage.src=globalThis.ANIMALIA_DEV_FOX_ATLAS;}
-  if(!guideFoxImage.complete||guideFoxImage.naturalWidth!==896||guideFoxImage.naturalHeight!==1344)return false;
+  const image=loadGuideFoxImage();
+  if(!image||!image.complete||image.naturalWidth!==896||image.naturalHeight!==1344)return false;
   const [row,count,rate]=guideFoxRows[name]||guideFoxRows.idle;
   const time=Math.max(0,age||0);
   let frame=Math.floor(time*rate)%count;
@@ -424,7 +437,7 @@ function drawGuideFox(ctx,player,name,age,options,config){
   ctx.translate(0,-bounce);
   if(name==='vine')ctx.rotate(Math.max(-.15,Math.min(.15,(player.vx||0)/1500)));
   ctx.scale(1-.012*breath,1+.018*breath);
-  ctx.drawImage(guideFoxImage,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
+  ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
   if(player.carrying){
     ctx.lineWidth=1.2;oval(ctx,15,-12,5.2,6.1,'#c57a46',outline,-.22);
     oval(ctx,14,-15.5,5.7,2.9,'#a06640',outline,-.22);
