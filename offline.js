@@ -665,8 +665,11 @@ function createUI(actions){const $=id=>document.getElementById(id);let toastTime
   let mentorId='',mentorStarted=0,mentorFrames=[],lastMentorDraw=0,lastPortraitDraw=0,mentorState=null;
   const mentorPreview=$('mentorPreview'),mentorCanvas=mentorPreview.getContext('2d'),portrait=$('mentorPortrait'),portraitCtx=portrait.getContext('2d');
   function mentorAvatar(ctx,canvas,now,clip='idle'){
-    ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.scale(1.05,1.05);
-    drawHamsterRig(ctx,{x:canvas.width/2/1.05,y:(canvas.height-5)/1.05,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,time:now/1000,clip});ctx.restore();
+    ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();
+    // Fit the entire sprite, including ears and tail, into the HiDPI portrait.
+    const fit=Math.min(canvas.width/102,canvas.height/102);
+    ctx.scale(fit,fit);
+    drawHamsterRig(ctx,{x:canvas.width/(2*fit),y:(canvas.height-5)/fit,facing:1,onGround:true,vx:0,vy:0},config,null,{skin:DEVELOPER_CHARACTER_SKIN,guide:true,time:now/1000,clip});ctx.restore();
   }
   bind('mentorReplay',()=>{mentorId='';if(mentorState)updateMentor(mentorState);});
   function updateMentor(s){
@@ -1126,10 +1129,23 @@ const guideFoxRows=Object.freeze({
   wallSlide:[4,4,10],wallJump:[3,6,16],vine:[3,6,8],roll:[2,8,16]
 });
 let guideFoxImage=null;
+function loadGuideFoxImage(){
+  if(typeof Image==='undefined')return null;
+  if(!guideFoxImage){
+    const image=guideFoxImage=new Image();
+    image.decoding='async';
+    const fallback='assets/dev-fox-guide.svg?v=7';
+    let triedFallback=!globalThis.ANIMALIA_DEV_FOX_ATLAS;
+    image.onerror=()=>{if(!triedFallback){triedFallback=true;image.src=fallback;}};
+    image.src=globalThis.ANIMALIA_DEV_FOX_ATLAS||fallback;
+  }
+  return guideFoxImage;
+}
+// Start fetching before the first tutorial portrait is drawn.
+loadGuideFoxImage();
 function drawGuideFox(ctx,player,name,age,options,config){
-  if(typeof Image==='undefined'||!globalThis.ANIMALIA_DEV_FOX_ATLAS)return false;
-  if(!guideFoxImage){guideFoxImage=new Image();guideFoxImage.decoding='async';guideFoxImage.src=globalThis.ANIMALIA_DEV_FOX_ATLAS;}
-  if(!guideFoxImage.complete||guideFoxImage.naturalWidth!==896||guideFoxImage.naturalHeight!==1344)return false;
+  const image=loadGuideFoxImage();
+  if(!image||!image.complete||image.naturalWidth!==896||image.naturalHeight!==1344)return false;
   const [row,count,rate]=guideFoxRows[name]||guideFoxRows.idle;
   const time=Math.max(0,age||0);
   let frame=Math.floor(time*rate)%count;
@@ -1149,7 +1165,7 @@ function drawGuideFox(ctx,player,name,age,options,config){
   ctx.translate(0,-bounce);
   if(name==='vine')ctx.rotate(Math.max(-.15,Math.min(.15,(player.vx||0)/1500)));
   ctx.scale(1-.012*breath,1+.018*breath);
-  ctx.drawImage(guideFoxImage,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
+  ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
   if(player.carrying){
     ctx.lineWidth=1.2;oval(ctx,15,-12,5.2,6.1,'#c57a46',outline,-.22);
     oval(ctx,14,-15.5,5.7,2.9,'#a06640',outline,-.22);
