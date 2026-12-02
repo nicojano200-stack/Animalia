@@ -307,7 +307,7 @@ const playerSpriteRows=Object.freeze({idle:[0,1,8],walk:[2,3,8],run:[2,3,8],jump
 let playerSpriteImage=null;
 function playerSpriteAtlas(){
   if(typeof Image==='undefined')return null;
-  if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src='assets/hamster-player-hd.svg?v=3';}
+  if(!playerSpriteImage){playerSpriteImage=new Image();playerSpriteImage.decoding='async';playerSpriteImage.src=globalThis.ANIMALIA_HD_PLAYER_ATLAS||'assets/hamster-player-hd.svg?v=3';}
   return playerSpriteImage.complete&&playerSpriteImage.naturalWidth===768&&playerSpriteImage.naturalHeight===1056?playerSpriteImage:null;
 }
 function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
@@ -319,7 +319,7 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const left=facing===-1;
   let row=rows[left?1:0],frame=0,count=rows[2],phase=0;
   const rate=name==='walk'?10:name==='run'?16:12;
-  const unit=96,size=72,anchor=size*88/unit;
+  const unit=96,size=76,anchor=size*88/unit;
   const wrap=v=>((v%1)+1)%1;
   const moving=name==='walk'||name==='run';
   if(player.carrying&&name!=='roll'){
@@ -340,6 +340,11 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
     frame=Math.floor(phase*count);
   }
   ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  // Align the sprite to the physical canvas pixel grid without moving the player.
+  if(typeof ctx.getTransform==='function'){
+    const t=ctx.getTransform();
+    if(Math.abs(t.b)<1e-8&&Math.abs(t.c)<1e-8&&t.a&&t.d)ctx.translate((Math.round(t.e)-t.e)/t.a,(Math.round(t.f)-t.f)/t.d);
+  }
   // Outer rig already mirrors left; directional rows are authored facing left.
   // The carry row is right-facing only, so retain the outer mirror for that row.
   if(left&&row!==10)ctx.scale(-1,1);
