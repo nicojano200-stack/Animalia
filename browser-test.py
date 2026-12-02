@@ -16,7 +16,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     page=browser.new_page(viewport={'width':1280,'height':800});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.evaluate("""() => { window.__paintedDeveloperFur=false; const fill=CanvasRenderingContext2D.prototype.fill;
-      CanvasRenderingContext2D.prototype.fill=function(...args){if(this.fillStyle==='#f1f5ff')window.__paintedDeveloperFur=true;return fill.apply(this,args);}; }""")
+      CanvasRenderingContext2D.prototype.fill=function(...args){if(this.canvas.id==='canvas'&&this.fillStyle==='#f1f5ff')window.__paintedDeveloperFur=true;return fill.apply(this,args);}; }""")
     page.set_content(html);page.wait_for_function("document.getElementById('loading').hidden")
     state=lambda:page.evaluate('window.__tutorialTest.state()')
     developer_enabled='const LOCAL_IS_DEVELOPER=true;' in html and 'const LOCAL_DEVELOPER_APPEARANCE_ENABLED=true;' in html
@@ -31,6 +31,7 @@ with sync_playwright() as p:
     hold('d',180);assert state()['p']['x']==850
     if os.getenv('INTRO_SHOT'):page.wait_for_timeout(400);page.screenshot(path=os.environ['INTRO_SHOT'])
     page.locator('#tutorialNext').click();assert state()['tutorial']['phase']=='controls';advance(1)
+    assert page.locator('#ghostLesson').is_visible();assert 'Dev Fox' in page.locator('#ghostLesson').inner_text();assert page.locator('#mentorPreview').is_visible()
     # Holding a key across rendered frames should only move the player after explicit steps.
     page.keyboard.down('d')
     page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
