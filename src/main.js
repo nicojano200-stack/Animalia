@@ -1,7 +1,7 @@
 import {createTutorial,advanceTutorial,advanceReveal,revealPose,advanceTerrain,buildWallDemo,wallDemoFrame,advanceWallLesson} from './tutorial.js';
 import {loadFarm,saveFarm,farmAction,farmStage,farmRemaining,farmClock,SHOP_ITEMS,RESOURCE_ITEMS,DECOR_ITEMS,decorAvailable,createFarmUI,onboardingLevel,onboardingDone,canEnterOnboarding,completeOnboardingLesson} from './economy.js';
 import {config,STEP,DEFAULT_CONFIG} from './config.js';
-import {createHamsterRig,drawHamsterRig} from './hamster.js?v=7';
+import {createHamsterRig,drawHamsterRig} from './hamster.js?v=8';
 import {localDeveloperSkin,DEVELOPER_CHARACTER_SKIN} from './local-character.js';
 import {createInput,emptyInput} from './input.js';
 import {spawnPlayer,updatePlayer} from './player.js';
@@ -12,7 +12,7 @@ import {makeBubble,makeEmoteBubble,tickBubble,drawWorldSpeech} from './bubbles.j
 import {createBackground} from './background.js';
 import {createShaman,previewObject,canPlace,placeObject,updateShaman,worldFor,TOOLS} from './shaman.js';
 import {createCamera,resizeCamera,updateCamera,screenToWorld} from './camera.js';
-import {createUI} from './ui.js?v=7';
+import {createUI} from './ui.js?v=8';
 import {EMOTES,loadEmoteImages} from './emotes.js';
 import {createAudio} from './audio.js';
 import {burst,updateParticles,drawParticles} from './particles.js';
@@ -138,6 +138,8 @@ export async function boot(){let level=await loadLevel();const bg=createBackgrou
       dt: state.status==='playing'&&!ui.menuOpen()&&!changing ? dt : 0,
       emote: state.bubble?.face,
       skin: developerSkin||skin,
+      ownerAppearance: !!developerSkin,
+      talking: !!developerSkin && !!state.bubble && !state.bubble.face,
     });
     ctx.restore();
     ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff3d8';ctx.strokeStyle='#68504e';ctx.lineWidth=3;ctx.strokeText('You',p.x,p.y-64*(p.scale||1));ctx.fillText('You',p.x,p.y-64*(p.scale||1));
