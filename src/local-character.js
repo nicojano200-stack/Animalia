@@ -3,12 +3,13 @@
 export const LOCAL_IS_DEVELOPER=false;
 export const LOCAL_DEVELOPER_APPEARANCE_ENABLED=false;
 export const DEVELOPER_CHARACTER_SKIN = Object.freeze({
-  fur: '#6870aa',
-  cream: '#f3ead1',
+  variant: 'dev-fox',
+  fur: '#f1f5ff',
+  cream: '#d4eaf2',
   eyes: '#35d5cb',
   eyeStyle: 'narrow',
-  clothing: Object.freeze({id: 'developer-cape', color: '#59376f', accent: '#edc765'}),
-  hat: Object.freeze({id: 'developer-crown', color: '#f2c85b', accent: '#71e1d1'}),
+  clothing: Object.freeze({id: 'developer-cape', color: '#273955', accent: '#eac76e'}),
+  hat: Object.freeze({id: 'developer-goggles', color: '#eac76e', accent: '#5bd9ee'}),
   accessory: Object.freeze({id: 'developer-sigil', color: '#70e0d1'}),
 });
 
