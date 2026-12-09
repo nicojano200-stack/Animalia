@@ -14,7 +14,7 @@ export const CHARACTER_ITEMS=[
  {id:'bunny',variant:'bunny',category:'character',slot:'character',name:'Clover Bunny',price:40,fur:'#faf4e8',cream:'#f7d6c6',eyes:'#33221a',eyeStyle:'round',tagline:'Tall ears · cotton tail'},
  {id:'cat',variant:'cat',category:'character',slot:'character',name:'Pebble Cat',price:50,fur:'#9da6b5',cream:'#eef0f4',eyes:'#26232c',eyeStyle:'narrow',tagline:'Tabby stripes · nimble whiskers'},
  {id:'fox',variant:'fox',category:'character',slot:'character',name:'Maple Fox',price:55,fur:'#e57b3c',cream:'#fff1d8',eyes:'#2b1e17',eyeStyle:'narrow',tagline:'Woodland ears · bushy tail'}];
-export function characterAsset(id){return globalThis.ANIMALIA_CHARACTER_ASSETS?.[id]||'assets/characters/'+id+'.png';}
+export function characterAsset(id){return globalThis.ANIMALIA_CHARACTER_ASSETS?.[id]||'assets/characters/'+id+'.png?v=12';}
 export function newFarm(){return {coins:0,seeds:0,starterBought:0,carrots:0,sold:0,planted:0,harvested:0,shopSeen:false,plots:[null,null,null,null,null],owned:[],equipped:{},resources:{},collected:[],decorOwned:{},homeDecor:[],tutorialStep:0};}
 export function loadFarm(storage){try{const raw=JSON.parse(storage.getItem('animalia.farm.v1')||'null');if(raw&&Array.isArray(raw.plots)&&raw.plots.length===5)return {...newFarm(),...raw,tutorialStep:Number.isInteger(raw.tutorialStep)?Math.max(0,Math.min(4,raw.tutorialStep)):(farmStage(raw)==='done'?4:0),plots:raw.plots.map(p=>p?{...p,starter:p.starter??(raw.sold<5)}:null)};}catch{}return newFarm();}
 export function saveFarm(storage,f){try{storage.setItem('animalia.farm.v1',JSON.stringify(f));}catch{}}

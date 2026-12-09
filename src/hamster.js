@@ -278,7 +278,7 @@ function drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,fac
   const frames=referenceFrames[name];
   if(!frames||skin.variant||skin.clothing||skin.hat||skin.accessory||
     skin.fur!==defaults.fur||skin.cream!==defaults.cream||skin.eyes!==defaults.eyes||
-    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression)return false;
+    skin.eyeStyle!==defaults.eyeStyle||options.skin?.expression)return false;
   const image=hamsterReference();if(!image)return false;
   const moving=name==='walk'||name==='run';
   const spec=clips[name];
@@ -358,7 +358,7 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const rows=playerSpriteRows[name];
   if(!rows||skin.variant||skin.clothing||skin.hat||skin.accessory||
     skin.fur!==defaults.fur||skin.cream!==defaults.cream||skin.eyes!==defaults.eyes||
-    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression){
+    skin.eyeStyle!==defaults.eyeStyle||options.skin?.expression){
     if(rig)rig.spriteMotion=null;
     return false;
   }

@@ -237,7 +237,7 @@ function screenToWorld(c,x,y){return {x:x/c.scale+c.x,y:y/c.scale+c.y};}
 // ===== emotes.js =====
 // Ten distinct expressions in the order of the supplied artwork.
 const EMOTES=[["happy","Happy"],["sad","Sad"],["laughing","Laughing"],["crying","Crying"],["wow","Wow"],["cheer","Cheer"],["sleeping","Sleeping"],["love","Love"],["angry","Angry"],["shock","Shock"]];
-function emoteAsset(face){return globalThis.ANIMALIA_EMOTE_ASSETS?.[face]||'assets/emotes/'+face+'.png';}
+function emoteAsset(face){return globalThis.ANIMALIA_EMOTE_ASSETS?.[face]||'assets/emotes/'+face+'.png?v=12';}
 // Preload once; rendering never allocates images or changes simulation state.
 function loadEmoteImages(){const images={};for(const [face] of EMOTES){if(!images[face]){const image=new Image();image.src=emoteAsset(face);images[face]=image;}}return images;}
 function emote(index){return {index,remaining:2.6};}
@@ -538,7 +538,7 @@ const CHARACTER_ITEMS=[
  {id:'bunny',variant:'bunny',category:'character',slot:'character',name:'Clover Bunny',price:40,fur:'#faf4e8',cream:'#f7d6c6',eyes:'#33221a',eyeStyle:'round',tagline:'Tall ears · cotton tail'},
  {id:'cat',variant:'cat',category:'character',slot:'character',name:'Pebble Cat',price:50,fur:'#9da6b5',cream:'#eef0f4',eyes:'#26232c',eyeStyle:'narrow',tagline:'Tabby stripes · nimble whiskers'},
  {id:'fox',variant:'fox',category:'character',slot:'character',name:'Maple Fox',price:55,fur:'#e57b3c',cream:'#fff1d8',eyes:'#2b1e17',eyeStyle:'narrow',tagline:'Woodland ears · bushy tail'}];
-function characterAsset(id){return globalThis.ANIMALIA_CHARACTER_ASSETS?.[id]||'assets/characters/'+id+'.png';}
+function characterAsset(id){return globalThis.ANIMALIA_CHARACTER_ASSETS?.[id]||'assets/characters/'+id+'.png?v=12';}
 function newFarm(){return {coins:0,seeds:0,starterBought:0,carrots:0,sold:0,planted:0,harvested:0,shopSeen:false,plots:[null,null,null,null,null],owned:[],equipped:{},resources:{},collected:[],decorOwned:{},homeDecor:[],tutorialStep:0};}
 function loadFarm(storage){try{const raw=JSON.parse(storage.getItem('animalia.farm.v1')||'null');if(raw&&Array.isArray(raw.plots)&&raw.plots.length===5)return {...newFarm(),...raw,tutorialStep:Number.isInteger(raw.tutorialStep)?Math.max(0,Math.min(4,raw.tutorialStep)):(farmStage(raw)==='done'?4:0),plots:raw.plots.map(p=>p?{...p,starter:p.starter??(raw.sold<5)}:null)};}catch{}return newFarm();}
 function saveFarm(storage,f){try{storage.setItem('animalia.farm.v1',JSON.stringify(f));}catch{}}
@@ -1013,7 +1013,7 @@ function drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,fac
   const frames=referenceFrames[name];
   if(!frames||skin.variant||skin.clothing||skin.hat||skin.accessory||
     skin.fur!==defaults.fur||skin.cream!==defaults.cream||skin.eyes!==defaults.eyes||
-    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression)return false;
+    skin.eyeStyle!==defaults.eyeStyle||options.skin?.expression)return false;
   const image=hamsterReference();if(!image)return false;
   const moving=name==='walk'||name==='run';
   const spec=clips[name];
@@ -1093,7 +1093,7 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const rows=playerSpriteRows[name];
   if(!rows||skin.variant||skin.clothing||skin.hat||skin.accessory||
     skin.fur!==defaults.fur||skin.cream!==defaults.cream||skin.eyes!==defaults.eyes||
-    skin.eyeStyle!==defaults.eyeStyle||options.emote||options.skin?.expression){
+    skin.eyeStyle!==defaults.eyeStyle||options.skin?.expression){
     if(rig)rig.spriteMotion=null;
     return false;
   }
