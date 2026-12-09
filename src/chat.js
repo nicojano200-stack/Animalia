@@ -23,7 +23,7 @@ export function createChat({canOpen,onOpen,clearInput,onSend}){
     e.stopImmediatePropagation();
     if(e.code===openingSlash&&e.repeat){e.preventDefault();return;}
     if(['Tab','F1','F2'].includes(e.code)){e.preventDefault();return;}
-    if(e.key==='Escape'){e.preventDefault();close();return;}
+    if(e.key==='Escape'||e.code==='Escape'||e.key==='Esc'){e.preventDefault();close();return;}
     if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat)send();}
   },true);
   window.addEventListener('keyup',e=>{if(e.code===openingSlash)openingSlash=null;if(chatOpen)e.stopImmediatePropagation();},true);

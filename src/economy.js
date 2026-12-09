@@ -3,9 +3,9 @@ export const CARROT_GROW_MS=300000;
 export const CARROT_SELL=10;
 export const STARTER_SEEDS=5;
 export const SHOP_ITEMS=[
- {id:'shirt',category:'cosmetics',slot:'outfit',name:'Meadow shirt',icon:'👕',price:20,color:'#6eaad6'},
- {id:'dress',category:'cosmetics',slot:'outfit',name:'Petal dress',icon:'👗',price:30,color:'#df8fae'},
- {id:'hat',category:'cosmetics',slot:'hat',name:'Straw hat',icon:'👒',price:25,color:'#f0c477'},
+ {id:'shirt',category:'cosmetics',slot:'outfit',name:'Meadow shirt',icon:'shirt',price:20,color:'#6eaad6'},
+ {id:'dress',category:'cosmetics',slot:'outfit',name:'Petal dress',icon:'dress',price:30,color:'#df8fae'},
+ {id:'hat',category:'cosmetics',slot:'hat',name:'Straw hat',icon:'hat',price:25,color:'#f0c477'},
  {id:'cream',category:'fur',slot:'fur',name:'Cream fur',icon:'●',price:35,color:'#f6e7c6'},
  {id:'brown',category:'fur',slot:'fur',name:'Cocoa fur',icon:'●',price:35,color:'#946747'},
  {id:'gold',category:'fur',slot:'fur',name:'Golden fur',icon:'●',price:45,color:'#e8b85d'}];
