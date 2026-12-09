@@ -81,7 +81,7 @@ function wallContact(p,platforms,distance=.8){
 
 // Icy wall coatings reduce grip only on the coated face. The regular wall
 // jump is retained, but the hamster descends faster while holding toward ice.
-function wallHasIce(p,platforms,side){return !!side&&platforms.some(b=>b.iceSide===(side===1?'left':'right')&&!b.oneWay&&b.kind!=='ramp'&&Math.min(p.y,b.y+b.h)-Math.max(p.y-p.h,b.y)>=6&&Math.abs(side===1?p.x+p.w/2-b.x:p.x-p.w/2-b.x-b.w)<.8);}
+function wallHasIce(p,platforms,side,distance=.8){return !!side&&platforms.some(b=>b.iceSide===(side===1?'left':'right')&&!b.oneWay&&b.kind!=='ramp'&&Math.min(p.y,b.y+b.h)-Math.max(p.y-p.h,b.y)>=6&&Math.abs(side===1?p.x+p.w/2-b.x:p.x-p.w/2-b.x-b.w)<distance);}
 
 // ===== player.js =====
 
@@ -154,12 +154,12 @@ function updatePlayer(previous,input,world,c,dt){
   if((input.jumpReleased||!input.jump)&&p.jumpActive&&p.vy<0&&c.jumpCutMultiplier<1){p.vy*=c.jumpCutMultiplier;p.jumpActive=false;}
   const gravityScale=p.vy>0?c.fallGravityMult:p.vy<0&&p.jumpActive&&!input.jump?c.lowJumpGravityMult:1;
   p.vy=Math.min(c.maxFallSpeed,p.vy+c.gravity*gravityScale*dt);if(p.vy>=0)p.jumpActive=false;
-  if(!p.onGround&&!p.wallLock&&!p.rolling&&contact&&direction===contact&&p.vy>0)p.vy=Math.min(p.vy,c.wallSlideSpeed*(wallHasIce(p,world.platforms,contact)?1.6:1));
+  if(!p.onGround&&!p.wallLock&&!p.rolling&&contact&&direction===contact&&p.vy>0)p.vy=Math.min(p.vy,c.wallSlideSpeed*(wallHasIce(p,world.platforms,contact,c.wallCheckDistance)?1.6:1));
   const wasGround=p.onGround;const belt=support?.kind==='conveyor'?(support.direction||1)*c.conveyorSpeed:0;
   const hit=moveBody({...p,vx:p.vx+belt},dt,world.platforms);if(!hit.hitWall)hit.vx-=belt;Object.assign(p,hit);
   p.wallSide=wallContact(p,world.platforms,c.wallCheckDistance);
   p.wallSliding=!p.onGround&&!p.wallLock&&!p.rolling&&p.wallSide!==0&&direction===p.wallSide&&p.vy>0;
-  if(p.wallSliding)p.vy=Math.min(p.vy,c.wallSlideSpeed*(wallHasIce(p,world.platforms,p.wallSide)?1.6:1));
+  if(p.wallSliding)p.vy=Math.min(p.vy,c.wallSlideSpeed*(wallHasIce(p,world.platforms,p.wallSide,c.wallCheckDistance)?1.6:1));
   if(p.onGround){p.wallLock=0;p.wallGrace=0;p.lastWall=0;}
 
   if(hit.sprung){p.coyote=0;p.jumpActive=false;p.squash=-.35;events.push({type:'spring',x:p.x,y:p.y});}
@@ -533,6 +533,12 @@ const SHOP_ITEMS=[
  {id:'cream',category:'fur',slot:'fur',name:'Cream fur',icon:'●',price:35,color:'#f6e7c6'},
  {id:'brown',category:'fur',slot:'fur',name:'Cocoa fur',icon:'●',price:35,color:'#946747'},
  {id:'gold',category:'fur',slot:'fur',name:'Golden fur',icon:'●',price:45,color:'#e8b85d'}];
+const CHARACTER_ITEMS=[
+ {id:'hamster',variant:null,category:'character',slot:'character',name:'Meadow Hamster',price:0,fur:'#ffb34f',cream:'#fff0d0',eyes:'#241a17',eyeStyle:'round',tagline:'Classic meadow starter'},
+ {id:'bunny',variant:'bunny',category:'character',slot:'character',name:'Clover Bunny',price:40,fur:'#faf4e8',cream:'#f7d6c6',eyes:'#33221a',eyeStyle:'round',tagline:'Tall ears · cotton tail'},
+ {id:'cat',variant:'cat',category:'character',slot:'character',name:'Pebble Cat',price:50,fur:'#9da6b5',cream:'#eef0f4',eyes:'#26232c',eyeStyle:'narrow',tagline:'Tabby stripes · nimble whiskers'},
+ {id:'fox',variant:'fox',category:'character',slot:'character',name:'Maple Fox',price:55,fur:'#e57b3c',cream:'#fff1d8',eyes:'#2b1e17',eyeStyle:'narrow',tagline:'Woodland ears · bushy tail'}];
+function characterAsset(id){return globalThis.ANIMALIA_CHARACTER_ASSETS?.[id]||'assets/characters/'+id+'.png';}
 function newFarm(){return {coins:0,seeds:0,starterBought:0,carrots:0,sold:0,planted:0,harvested:0,shopSeen:false,plots:[null,null,null,null,null],owned:[],equipped:{},resources:{},collected:[],decorOwned:{},homeDecor:[],tutorialStep:0};}
 function loadFarm(storage){try{const raw=JSON.parse(storage.getItem('animalia.farm.v1')||'null');if(raw&&Array.isArray(raw.plots)&&raw.plots.length===5)return {...newFarm(),...raw,tutorialStep:Number.isInteger(raw.tutorialStep)?Math.max(0,Math.min(4,raw.tutorialStep)):(farmStage(raw)==='done'?4:0),plots:raw.plots.map(p=>p?{...p,starter:p.starter??(raw.sold<5)}:null)};}catch{}return newFarm();}
 function saveFarm(storage,f){try{storage.setItem('animalia.farm.v1',JSON.stringify(f));}catch{}}
@@ -546,10 +552,10 @@ const INVENTORY_CAPACITY=20, STACK_SIZE=99;
 const RESOURCE_ITEMS=[{id:'wood',name:'Wood',category:'resources',price:2,x:170},{id:'stone',name:'Stone',category:'resources',price:3,x:540},{id:'leaf',name:'Meadow leaf',category:'resources',price:2,x:1280}];
 const DECOR_ITEMS=[{id:'flowerpot',name:'Flower pot',category:'decor',price:10},{id:'bench',name:'Wooden bench',category:'decor',price:20},{id:'lantern',name:'Garden lantern',category:'decor',price:15}];
 function decorAvailable(f,id){return Math.max(0,(f.decorOwned[id]||0)-f.homeDecor.filter(d=>d.id===id).length);}
-function inventoryItems(f){const all=[{id:'seed',name:'Carrot seed',category:'seeds',quantity:f.seeds},{id:'carrot',name:'Carrot',category:'crops',quantity:f.carrots},...RESOURCE_ITEMS.map(i=>({...i,quantity:f.resources?.[i.id]||0})),...SHOP_ITEMS.filter(i=>f.owned.includes(i.id)).map(i=>({...i,quantity:1})),...DECOR_ITEMS.map(i=>({...i,quantity:decorAvailable(f,i.id)}))];return all.filter(i=>i.quantity>0);}
+function inventoryItems(f){const all=[{id:'seed',name:'Carrot seed',category:'seeds',quantity:f.seeds},{id:'carrot',name:'Carrot',category:'crops',quantity:f.carrots},...RESOURCE_ITEMS.map(i=>({...i,quantity:f.resources?.[i.id]||0})),...CHARACTER_ITEMS.filter(i=>i.price>0&&f.owned.includes(i.id)).map(i=>({...i,quantity:1})),...SHOP_ITEMS.filter(i=>f.owned.includes(i.id)).map(i=>({...i,quantity:1})),...DECOR_ITEMS.map(i=>({...i,quantity:decorAvailable(f,i.id)}))];return all.filter(i=>i.quantity>0);}
 function inventoryStacks(f,filter='all',sort='category'){const rows=inventoryItems(f).filter(i=>filter==='all'||i.category===filter);rows.sort((a,b)=>sort==='quantity'?b.quantity-a.quantity||a.name.localeCompare(b.name):sort==='name'?a.name.localeCompare(b.name):a.category.localeCompare(b.category)||a.name.localeCompare(b.name));return rows.flatMap(i=>Array.from({length:Math.ceil(i.quantity/STACK_SIZE)},(_,n)=>({...i,quantity:Math.min(STACK_SIZE,i.quantity-n*STACK_SIZE),stack:n,key:i.id+':'+n})));}
 function canStore(f,id){const rows=inventoryItems(f);const q=rows.find(i=>i.id===id)?.quantity||0;return q%STACK_SIZE!==0||inventoryStacks(f).length<INVENTORY_CAPACITY;}
-function itemArt(id,color=''){const decorIcon={flowerpot:'🌷',bench:'🪑',lantern:'🏮'}[id];if(decorIcon)return '<span class="decor-icon">'+decorIcon+'</span>';const name=SHOP_ITEMS.find(i=>i.id===id&&i.category==='fur')?'fur':id;return '<svg class="animal-icon item-art" viewBox="0 0 72 72" aria-hidden="true" '+(color?'style="color:'+color+'"':'')+'><use href="#'+name+'"/></svg>';}
+function itemArt(id,color=''){if(CHARACTER_ITEMS.some(c=>c.id===id))return '<img class="character-art" src="'+characterAsset(id)+'" alt="">';const name=SHOP_ITEMS.find(i=>i.id===id&&i.category==='fur')?'fur':id;return '<svg class="animal-icon item-art" viewBox="0 0 72 72" aria-hidden="true" '+(color?'style="color:'+color+'"':'')+'><use href="#'+name+'"/></svg>';}
 function canSkipCrop(f,i,now=Date.now()){const p=f.plots[i];return !!p&&p.starter===true&&f.sold<STARTER_SEEDS&&p.readyAt>now;}
 function farmAction(f,action,arg,now=Date.now()){
  if(action==='buyDecor'){const item=DECOR_ITEMS.find(i=>i.id===arg);if(!item||farmStage(f)!=='done'||f.coins<item.price||!canStore(f,arg))return false;f.coins-=item.price;f.decorOwned[arg]=(f.decorOwned[arg]||0)+1;return true;}
@@ -564,6 +570,7 @@ function farmAction(f,action,arg,now=Date.now()){
  if(action==='seed'){if(!f.shopSeen||!canStore(f,'seed'))return false;if(f.starterBought<5){f.starterBought++;f.seeds++;return true;}if(f.sold>=5&&f.coins>=3){f.coins-=3;f.seeds++;return true;}return false;}
  if(action==='plot'){if(!Number.isInteger(arg)||arg<0||arg>=5||f.starterBought<5)return false;const p=f.plots[arg];if(!p&&f.seeds>0){const starter=f.planted<STARTER_SEEDS;f.seeds--;f.planted++;f.plots[arg]={readyAt:now+CARROT_GROW_MS,starter};if(!f.seeds)delete f.equipped.seed;return true;}if(p&&now>=p.readyAt&&canStore(f,'carrot')){f.plots[arg]=null;f.carrots++;f.harvested++;return true;}return false;}
  if(action==='sell'){if(f.carrots<1)return false;f.carrots--;f.sold++;f.coins+=CARROT_SELL;return true;}
+ if(action==='character'){const item=CHARACTER_ITEMS.find(i=>i.id===arg);if(!item)return false;const owned=item.price===0||f.owned.includes(item.id);if(!owned){if(f.coins<item.price||!canStore(f,item.id))return false;f.coins-=item.price;f.owned.push(item.id);}f.equipped.character=item.id;return true;}
  if(action==='item'){const item=SHOP_ITEMS.find(i=>i.id===arg);if(!item)return false;if(!f.owned.includes(item.id)){if(f.coins<item.price||!canStore(f,item.id))return false;f.coins-=item.price;f.owned.push(item.id);}f.equipped[item.slot]=f.equipped[item.slot]===item.id?null:item.id;return true;}
  return false;
 }
@@ -601,13 +608,13 @@ function createFarmUI(actions){
   if(!active){if(isOpen())close();return;}
   // Only rebuild interactive cards when their data changes. Crop timers update separately.
   if(!garden.hidden)for(const b of el('gardenPlots').querySelectorAll('[data-plot]')){const p=f.plots[Number(b.dataset.plot)],n=farmRemaining(p);if(p&&n){const clock=farmClock(n),label=b.querySelector('small');if(label.textContent!==clock)label.textContent=clock;}else if(p&&n===0&&b.dataset.growing==='true'){lastKey='';}}
-  const key=JSON.stringify([f,tab,filter,sort,selected,targetPlot,...panels.map(p=>p.hidden)]);if(lastKey===key)return;lastKey=key;
+  const key=JSON.stringify([f,tab,filter,sort,selected,targetPlot,actions.isHome(),...panels.map(p=>p.hidden)]);if(lastKey===key)return;lastKey=key;
   const coin='<i class="paw-coin"></i>';
   if(!shop.hidden){
     for(const b of el('shopTabs').querySelectorAll('button'))b.classList.toggle('selected',b.dataset.category===tab);
     const target=el('shopItems');
     if(tab==='decor')target.innerHTML='<div class="market-grid">'+DECOR_ITEMS.map(i=>'<article class="market-card"><div class="shop-item-icon">'+itemArt(i.id)+'</div><small class="item-rarity">HOME COLLECTION · '+decorAvailable(f,i.id)+' in bag</small><h3>'+i.name+'</h3><button data-buy="buyDecor" data-item="'+i.id+'" '+(f.coins<i.price||!canStore(f,i.id)?'disabled':'')+'>Buy · '+coin+i.price+'</button>'+(decorAvailable(f,i.id)&&actions.isHome()?'<button data-buy="placeDecor" data-item="'+i.id+'">Place</button>':'')+'</article>').join('')+'</div>';
-    else if(tab==='character')target.innerHTML='<div class="shop-empty"><div class="shop-hero">'+itemArt('paw')+'</div><h3>Animal characters</h3><p>New friends are coming to Animalia.</p><span class="coming-soon">Coming soon!</span></div>';
+    else if(tab==='character'){const activeChar=f.equipped?.character||'hamster';target.innerHTML='<div class="market-grid">'+CHARACTER_ITEMS.map(i=>{const owned=i.price===0||f.owned.includes(i.id),eq=activeChar===i.id;return '<article class="market-card"><div class="shop-item-icon">'+itemArt(i.id)+'</div><small class="item-rarity">'+(eq?'EQUIPPED':i.price===0?'STARTER':owned?'OWNED':'MEADOW FRIEND')+'</small><h3>'+i.name+'</h3><small class="item-tagline">'+i.tagline+'</small><button data-buy="character" data-item="'+i.id+'" '+(eq||(!owned&&(f.coins<i.price||!canStore(f,i.id)))?'disabled':'')+'>'+(eq?'Equipped':owned?'Select':'Buy · '+coin+i.price)+'</button></article>';}).join('')+'</div>';}
     else if(tab==='seeds'){const left=5-f.starterBought,starter=left>0,allowed=starter||f.sold>=5;target.innerHTML='<article class="shop-item seed-card"><div class="shop-item-icon">'+itemArt('seed')+'</div><div><small class="item-rarity">BEGINNER · FARMING</small><h3>Carrot seed</h3><p>5 minute growth · Sell for '+CARROT_SELL+' coins</p><small>'+(starter?'Free starter stock: '+left+'/5':'Starter seeds claimed')+'</small></div><button data-buy="seed" '+(!allowed||!canStore(f,'seed')||(!starter&&f.coins<3)?'disabled':'')+'>Buy 1 · '+coin+(starter?'0':'3')+'</button></article><p class="shop-note">'+(starter?'Purchase your five free seeds one at a time.':'Open Garden to plant your seeds.')+'</p>';}
     else target.innerHTML='<div class="market-grid">'+SHOP_ITEMS.filter(i=>i.category===tab).map(i=>{const owned=f.owned.includes(i.id),eq=f.equipped[i.slot]===i.id;return '<article class="market-card"><div class="shop-item-icon">'+itemArt(i.id,i.color)+'</div><small class="item-rarity">'+(eq?'EQUIPPED':owned?'OWNED':'WOODLAND COLLECTION')+'</small><h3>'+i.name+'</h3><button data-buy="item" data-item="'+i.id+'" '+(!owned&&(f.coins<i.price||!canStore(f,i.id))?'disabled':'')+'>'+(eq?'Remove':owned?'Equip':'Buy · '+coin+i.price)+'</button></article>';}).join('')+'</div>';
   }
@@ -622,7 +629,7 @@ function createFarmUI(actions){
     el('inventoryCount').textContent=used+' / '+INVENTORY_CAPACITY+' slots';el('capacityFill').style.width=Math.min(100,used/INVENTORY_CAPACITY*100)+'%';
     el('inventorySlots').innerHTML=Array.from({length:Math.max(INVENTORY_CAPACITY,stacks.length)},(_,i)=>{const item=stacks[i];return item?'<button class="inventory-slot '+(item.key===selected?'selected':'')+'" data-slot="'+item.key+'" title="'+item.name+'">'+itemArt(item.id,item.color)+'<b>×'+item.quantity+'</b></button>':'<div class="inventory-slot empty" aria-hidden="true">+</div>';}).join('');
     const item=stacks.find(i=>i.key===selected);const details=el('inventoryDetails');el('seedPickerHint').hidden=targetPlot===null;el('seedPickerHint').textContent=targetPlot===null?'':'Planting in Plot '+(targetPlot+1)+(f.equipped.seed==='seed'?' · Carrot seed equipped. Select the seed and Plant.':' · Select a carrot seed, then Equip.');
-    if(!item){details.innerHTML='<small>Select an item to use, equip or sell.</small>';}else{let action='',label='';if(item.id==='seed'){action=f.equipped.seed==='seed'?(targetPlot!==null?'plantEquipped':'useSeed'):'equipSeed';label=action==='equipSeed'?'Equip':action==='plantEquipped'?'Plant 1 seed':'Choose soil';}else if(item.id==='carrot'){action='sell';label='Sell 1 · +10';}else if(item.category==='resources'){action='sellResource';label='Sell 1 · +'+item.price;}else if(item.category==='decor'){action='placeDecor';label=actions.isHome()?'Place':'Visit Home to place';}else{action='item';label=f.equipped[item.slot]===item.id?'Remove':'Equip';}details.innerHTML='<div><strong>'+item.name+'</strong><small>Stack: '+item.quantity+'</small></div><button data-action="'+action+'" data-item="'+item.id+'">'+label+'</button>';}
+    if(!item){details.innerHTML='<small>Select an item to use, equip or sell.</small>';}else{let action='',label='';if(item.id==='seed'){action=f.equipped.seed==='seed'?(targetPlot!==null?'plantEquipped':'useSeed'):'equipSeed';label=action==='equipSeed'?'Equip':action==='plantEquipped'?'Plant 1 seed':'Choose soil';}else if(item.id==='carrot'){action='sell';label='Sell 1 · +10';}else if(item.category==='resources'){action='sellResource';label='Sell 1 · +'+item.price;}else if(item.category==='decor'){action='placeDecor';label=actions.isHome()?'Place':'Visit Home to place';}else if(item.category==='character'){action='character';label=(f.equipped.character||'hamster')===item.id?'Equipped':'Select';}else{action='item';label=f.equipped[item.slot]===item.id?'Remove':'Equip';}const disabled=(action==='placeDecor'&&!actions.isHome())||(action==='character'&&(f.equipped.character||'hamster')===item.id);details.innerHTML='<div><strong>'+item.name+'</strong><small>Stack: '+item.quantity+'</small></div><button data-action="'+action+'" data-item="'+item.id+'" '+(disabled?'disabled':'')+'>'+label+'</button>';}
   }
  }
  return {render,close,isOpen,clickPlot,openDecor:()=>{tab='decor';open(shop);render(actions.state());},openGarden:()=>{open(garden);render(actions.state());}};
@@ -882,6 +889,15 @@ function hamsterArt() {
     developerCrown: new Path2D('M-12 -18 L-14 -29 L-6 -24 L0 -33 L7 -24 L14 -30 L12 -18 Z'),
     developerStar: new Path2D('M0 -5 L1.7 -1.8 L5 -1.5 L2.5 .9 L3.2 4.5 L0 2.8 L-3.2 4.5 L-2.5 .9 L-5 -1.5 L-1.7 -1.8 Z'),
     tear: new Path2D('M0 -3 Q5 3 0 4 Q-5 3 0 -3 Z'),
+    bunnyEarL: new Path2D('M-15 -14 Q-21 -38 -11 -40 Q-4 -39 -6 -16 Z'),
+    bunnyEarR: new Path2D('M4 -16 Q7 -40 16 -39 Q23 -36 14 -14 Z'),
+    bunnyInnerL: new Path2D('M-13 -16 Q-17 -34 -11 -35 Q-7 -34 -8 -17 Z'),
+    bunnyInnerR: new Path2D('M6 -17 Q9 -35 14 -34 Q18 -32 12 -16 Z'),
+    catEarL: new Path2D('M-17 -10 L-18 -27 L-5 -16 Z'),
+    catEarR: new Path2D('M5 -16 L17 -27 L17 -10 Z'),
+    catInnerL: new Path2D('M-15 -13 L-15 -23 L-8 -16 Z'),
+    catInnerR: new Path2D('M8 -16 L15 -23 L15 -13 Z'),
+    catTail: new Path2D('M-12 -11 Q-25 -13 -25 -25 Q-25 -32 -18 -33 Q-14 -33 -15 -29 Q-20 -29 -20 -24 Q-20 -17 -10 -15 Z'),
   };
 }
 function eye(ctx, x, y, size, color, face, narrow) {
@@ -1210,7 +1226,10 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
   const {fur, cream} = skin;
-  const isFox = skin.variant === 'dev-fox';
+  const isDevFox = skin.variant === 'dev-fox';
+  const isFox = isDevFox || skin.variant === 'fox';
+  const isBunny = skin.variant === 'bunny';
+  const isCat = skin.variant === 'cat';
   const paths = hamsterArt();
   const waving = name === 'wave';
   const gripping = name === 'vine';
@@ -1221,7 +1240,7 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
-  if(isFox&&(options.guide===true||options.ownerAppearance===true)){
+  if(isDevFox&&(options.guide===true||options.ownerAppearance===true)){
     const talking=options.talking===true&&(name==='idle'||name==='wave');
     if((talking||name==='idle')&&drawTeacherFox(ctx,age,talking)){ctx.restore();return;}
     // Dialogue must never show the old running fox while the teacher image loads.
@@ -1235,7 +1254,7 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
   if(drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing)){ctx.restore();return;}
   // Custom outfits and developer fox retain the complete layered rig.
-  if(!isFox && !player.carrying && !skin.clothing && !skin.hat && !skin.accessory && ['walk','run','jump','fall','land','roll'].includes(name)) {
+  if(!skin.variant && !player.carrying && !skin.clothing && !skin.hat && !skin.accessory && ['walk','run','jump','fall','land','roll'].includes(name)) {
     drawMeadowHamster(ctx,player,skin,name,face,age,pose);ctx.restore();return;
   }
   if (name === 'roll') {
@@ -1258,7 +1277,16 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     ctx.rotate(name === 'roll' ? 0 : Math.sin(age*5)*.10);
     ctx.translate(10,16);
     shape(ctx,paths.foxTail,fur,outline);
-    shape(ctx,paths.foxTailTip,'#5bd9ee',outline);
+    shape(ctx,paths.foxTailTip,isDevFox ? '#5bd9ee' : cream,outline);
+    ctx.restore();
+  } else if (isBunny) {
+    oval(ctx,-16,-12,6.2,5.8,'#fffaf0',outline,-.2);
+  } else if (isCat) {
+    ctx.save();
+    ctx.translate(-12,-13);
+    ctx.rotate(name === 'roll' ? 0 : Math.sin(age*4.5)*.14);
+    ctx.translate(12,13);
+    shape(ctx,paths.catTail,fur,outline);
     ctx.restore();
   } else oval(ctx,-15,-13,5.1,4.3,fur,outline,-.35);
   const stride = name === 'roll' ? 0 : pose.stride;
@@ -1299,13 +1327,30 @@ function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.translate(0,-28);
   if (name !== 'roll') ctx.rotate(pose.head);
   if (isFox) {
+    const accent = isDevFox ? '#5bd9ee' : '#f4b89c';
     shape(ctx,paths.foxEarL,fur,outline);
     shape(ctx,paths.foxEarR,fur,outline);
-    shape(ctx,paths.foxInnerL,'#5bd9ee',outline);
-    shape(ctx,paths.foxInnerR,'#5bd9ee',outline);
+    shape(ctx,paths.foxInnerL,accent,outline);
+    shape(ctx,paths.foxInnerR,accent,outline);
     shape(ctx,paths.foxHead,fur,outline);
     shape(ctx,paths.foxMask,cream);
-    shape(ctx,paths.foxFringe,'#5bd9ee',outline);
+    if (isDevFox) shape(ctx,paths.foxFringe,'#5bd9ee',outline);
+  } else if (isBunny) {
+    shape(ctx,paths.bunnyEarL,fur,outline);
+    shape(ctx,paths.bunnyEarR,fur,outline);
+    shape(ctx,paths.bunnyInnerL,'#f7b3a8');
+    shape(ctx,paths.bunnyInnerR,'#f7b3a8');
+    shape(ctx,paths.classicHead,fur,outline);
+    shape(ctx,paths.classicMuzzle,cream);
+  } else if (isCat) {
+    shape(ctx,paths.catEarL,fur,outline);
+    shape(ctx,paths.catEarR,fur,outline);
+    shape(ctx,paths.catInnerL,'#f2a8b0');
+    shape(ctx,paths.catInnerR,'#f2a8b0');
+    shape(ctx,paths.classicHead,fur,outline);
+    shape(ctx,paths.classicMuzzle,cream);
+    ctx.beginPath();ctx.moveTo(-4,-19);ctx.lineTo(-4,-13);ctx.moveTo(0,-20);ctx.lineTo(0,-13);ctx.moveTo(4,-19);ctx.lineTo(4,-13);ctx.strokeStyle='#626a7a88';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(-22,-2);ctx.moveTo(-14,3);ctx.lineTo(-22,4);ctx.moveTo(16,0);ctx.lineTo(24,-2);ctx.moveTo(16,3);ctx.lineTo(24,4);ctx.strokeStyle='#5a453c99';ctx.lineWidth=1;ctx.stroke();
   } else {
     oval(ctx,-14,-17,7.5,8,fur,outline,-.24);
     oval(ctx,-14,-17,5.1,5.5,'#f38e90',null,-.24);
@@ -1522,8 +1567,16 @@ async function boot(){let level=await loadLevel();const bg=createBackground();le
     for(const s of level.signs||[]){if(s.compact){ctx.save();ctx.font='bold 9px sans-serif';const sw=ctx.measureText(s.label).width+13;line(ctx,[[s.x,s.y],[s.x,s.y-19]],'#80533f',2);rounded(ctx,s.x-sw/2,s.y-31,sw,14,4,'#e5bd8a','#825642');ctx.fillStyle='#634438';ctx.textAlign='center';ctx.fillText(s.label,s.x,s.y-21);ctx.restore();continue;}line(ctx,[[s.x,s.y],[s.x,s.y-46]],'#80533f',4);rounded(ctx,s.x-Math.max(37,s.label.length*3.7),s.y-52,Math.max(74,s.label.length*7.4),21,5,'#d4a36f','#825642');ctx.fillStyle='#634438';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(s.label,s.x,s.y-38);}
     if(ghostEnabled&&!state.assisted&&state.status==='playing'&&replay){const g=sampleReplay(replay,elapsed,level.playerScale||1);if(g&&Math.hypot(g.x-p.x,g.y-p.y)>18*(p.scale||1)){ctx.save();ctx.globalAlpha=.30;ctx.translate(g.x,g.y);ctx.scale(g.scale,g.scale);drawHamsterRig(ctx,{...g,x:0,y:0},config,null,{time:elapsed});ctx.restore();ctx.save();ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillStyle='#d6f9ff';ctx.strokeStyle='#5b557b';ctx.lineWidth=2;ctx.strokeText('BEST GHOST',g.x,g.y-60*g.scale);ctx.fillText('BEST GHOST',g.x,g.y-60*g.scale);ctx.restore();}}
     const equipped = slot => SHOP_ITEMS.find(item => item.id === farm.equipped?.[slot]);
+    const charItem = CHARACTER_ITEMS.find(item => item.id === farm.equipped?.character);
     const fur = equipped('fur');
     const skin = {clothing: equipped('outfit'), hat: equipped('hat')};
+    if (charItem?.variant) {
+      skin.variant = charItem.variant;
+      skin.fur = charItem.fur;
+      skin.cream = charItem.cream;
+      skin.eyes = charItem.eyes;
+      skin.eyeStyle = charItem.eyeStyle;
+    }
     if (fur) skin.fur = fur.color;
     ctx.save();
     ctx.translate(p.x,p.y);

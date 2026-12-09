@@ -1,6 +1,6 @@
 import {farmStage,onboardingDone} from './economy.js';
 import {TERRAIN_TASKS,wallDemoFrame,mentorCue,buildMentorDemo} from './tutorial.js';
-import {drawHamsterRig} from './hamster.js?v=9';
+import {drawHamsterRig} from './hamster.js?v=10';
 import {DEVELOPER_CHARACTER_SKIN} from './local-character.js';
 import {TOOLS} from './shaman.js';
 import {EMOTES,emoteAsset} from './emotes.js';

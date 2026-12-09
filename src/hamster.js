@@ -154,6 +154,15 @@ function hamsterArt() {
     developerCrown: new Path2D('M-12 -18 L-14 -29 L-6 -24 L0 -33 L7 -24 L14 -30 L12 -18 Z'),
     developerStar: new Path2D('M0 -5 L1.7 -1.8 L5 -1.5 L2.5 .9 L3.2 4.5 L0 2.8 L-3.2 4.5 L-2.5 .9 L-5 -1.5 L-1.7 -1.8 Z'),
     tear: new Path2D('M0 -3 Q5 3 0 4 Q-5 3 0 -3 Z'),
+    bunnyEarL: new Path2D('M-15 -14 Q-21 -38 -11 -40 Q-4 -39 -6 -16 Z'),
+    bunnyEarR: new Path2D('M4 -16 Q7 -40 16 -39 Q23 -36 14 -14 Z'),
+    bunnyInnerL: new Path2D('M-13 -16 Q-17 -34 -11 -35 Q-7 -34 -8 -17 Z'),
+    bunnyInnerR: new Path2D('M6 -17 Q9 -35 14 -34 Q18 -32 12 -16 Z'),
+    catEarL: new Path2D('M-17 -10 L-18 -27 L-5 -16 Z'),
+    catEarR: new Path2D('M5 -16 L17 -27 L17 -10 Z'),
+    catInnerL: new Path2D('M-15 -13 L-15 -23 L-8 -16 Z'),
+    catInnerR: new Path2D('M8 -16 L15 -23 L15 -13 Z'),
+    catTail: new Path2D('M-12 -11 Q-25 -13 -25 -25 Q-25 -32 -18 -33 Q-14 -33 -15 -29 Q-20 -29 -20 -24 Q-20 -17 -10 -15 Z'),
   };
 }
 function eye(ctx, x, y, size, color, face, narrow) {
@@ -482,7 +491,10 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   const {pose, name, face, age} = resolvePose(player, config, rig, options);
   const skin = {...defaults, ...options.skin};
   const {fur, cream} = skin;
-  const isFox = skin.variant === 'dev-fox';
+  const isDevFox = skin.variant === 'dev-fox';
+  const isFox = isDevFox || skin.variant === 'fox';
+  const isBunny = skin.variant === 'bunny';
+  const isCat = skin.variant === 'cat';
   const paths = hamsterArt();
   const waving = name === 'wave';
   const gripping = name === 'vine';
@@ -493,7 +505,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     oval(ctx,0,-.6,18.5,2.6,'#3b293730');
   }
   ctx.scale(facing === -1 ? -1 : 1,1);
-  if(isFox&&(options.guide===true||options.ownerAppearance===true)){
+  if(isDevFox&&(options.guide===true||options.ownerAppearance===true)){
     const talking=options.talking===true&&(name==='idle'||name==='wave');
     if((talking||name==='idle')&&drawTeacherFox(ctx,age,talking)){ctx.restore();return;}
     // Dialogue must never show the old running fox while the teacher image loads.
@@ -507,7 +519,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   if(drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing)){ctx.restore();return;}
   if(drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,facing)){ctx.restore();return;}
   // Custom outfits and developer fox retain the complete layered rig.
-  if(!isFox && !player.carrying && !skin.clothing && !skin.hat && !skin.accessory && ['walk','run','jump','fall','land','roll'].includes(name)) {
+  if(!skin.variant && !player.carrying && !skin.clothing && !skin.hat && !skin.accessory && ['walk','run','jump','fall','land','roll'].includes(name)) {
     drawMeadowHamster(ctx,player,skin,name,face,age,pose);ctx.restore();return;
   }
   if (name === 'roll') {
@@ -530,7 +542,16 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
     ctx.rotate(name === 'roll' ? 0 : Math.sin(age*5)*.10);
     ctx.translate(10,16);
     shape(ctx,paths.foxTail,fur,outline);
-    shape(ctx,paths.foxTailTip,'#5bd9ee',outline);
+    shape(ctx,paths.foxTailTip,isDevFox ? '#5bd9ee' : cream,outline);
+    ctx.restore();
+  } else if (isBunny) {
+    oval(ctx,-16,-12,6.2,5.8,'#fffaf0',outline,-.2);
+  } else if (isCat) {
+    ctx.save();
+    ctx.translate(-12,-13);
+    ctx.rotate(name === 'roll' ? 0 : Math.sin(age*4.5)*.14);
+    ctx.translate(12,13);
+    shape(ctx,paths.catTail,fur,outline);
     ctx.restore();
   } else oval(ctx,-15,-13,5.1,4.3,fur,outline,-.35);
   const stride = name === 'roll' ? 0 : pose.stride;
@@ -571,13 +592,30 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.translate(0,-28);
   if (name !== 'roll') ctx.rotate(pose.head);
   if (isFox) {
+    const accent = isDevFox ? '#5bd9ee' : '#f4b89c';
     shape(ctx,paths.foxEarL,fur,outline);
     shape(ctx,paths.foxEarR,fur,outline);
-    shape(ctx,paths.foxInnerL,'#5bd9ee',outline);
-    shape(ctx,paths.foxInnerR,'#5bd9ee',outline);
+    shape(ctx,paths.foxInnerL,accent,outline);
+    shape(ctx,paths.foxInnerR,accent,outline);
     shape(ctx,paths.foxHead,fur,outline);
     shape(ctx,paths.foxMask,cream);
-    shape(ctx,paths.foxFringe,'#5bd9ee',outline);
+    if (isDevFox) shape(ctx,paths.foxFringe,'#5bd9ee',outline);
+  } else if (isBunny) {
+    shape(ctx,paths.bunnyEarL,fur,outline);
+    shape(ctx,paths.bunnyEarR,fur,outline);
+    shape(ctx,paths.bunnyInnerL,'#f7b3a8');
+    shape(ctx,paths.bunnyInnerR,'#f7b3a8');
+    shape(ctx,paths.classicHead,fur,outline);
+    shape(ctx,paths.classicMuzzle,cream);
+  } else if (isCat) {
+    shape(ctx,paths.catEarL,fur,outline);
+    shape(ctx,paths.catEarR,fur,outline);
+    shape(ctx,paths.catInnerL,'#f2a8b0');
+    shape(ctx,paths.catInnerR,'#f2a8b0');
+    shape(ctx,paths.classicHead,fur,outline);
+    shape(ctx,paths.classicMuzzle,cream);
+    ctx.beginPath();ctx.moveTo(-4,-19);ctx.lineTo(-4,-13);ctx.moveTo(0,-20);ctx.lineTo(0,-13);ctx.moveTo(4,-19);ctx.lineTo(4,-13);ctx.strokeStyle='#626a7a88';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(-22,-2);ctx.moveTo(-14,3);ctx.lineTo(-22,4);ctx.moveTo(16,0);ctx.lineTo(24,-2);ctx.moveTo(16,3);ctx.lineTo(24,4);ctx.strokeStyle='#5a453c99';ctx.lineWidth=1;ctx.stroke();
   } else {
     oval(ctx,-14,-17,7.5,8,fur,outline,-.24);
     oval(ctx,-14,-17,5.1,5.5,'#f38e90',null,-.24);

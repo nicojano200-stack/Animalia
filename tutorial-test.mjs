@@ -64,3 +64,21 @@ for(const preset of ['classic','snappy']){
  const ice=replay(meadow,'ice');assert(ice.every(p=>p.groundId==='ice'));assert(ice.at(-1).x>ice[19].x+20);
  const spring=replay(meadow,'spring');assert(spring.some(p=>!p.onGround));
 }
+
+const {CHARACTER_ITEMS,characterAsset}=await import('./src/economy.js');
+assert.equal(CHARACTER_ITEMS.length,4);
+assert.equal(characterAsset('bunny'),'assets/characters/bunny.png');
+const charSave=newFarm();charSave.coins=100;
+assert(farmAction(charSave,'character','hamster'));assert.equal(charSave.equipped.character,'hamster');assert.equal(charSave.coins,100);
+assert(farmAction(charSave,'character','bunny'));assert.equal(charSave.equipped.character,'bunny');assert.equal(charSave.coins,60);assert(charSave.owned.includes('bunny'));
+assert(farmAction(charSave,'character','hamster'));assert.equal(charSave.equipped.character,'hamster');
+assert(farmAction(charSave,'character','bunny'));assert.equal(charSave.coins,60);
+assert(!farmAction(charSave,'character','fox'));
+charSave.coins=55;assert(farmAction(charSave,'character','fox'));assert.equal(charSave.coins,0);assert.equal(charSave.equipped.character,'fox');
+saveFarm(store,charSave);assert.equal(loadFarm(store).equipped.character,'fox');
+const {wallHasIce}=await import('./src/physics.js');
+const iceWall=[{x:200,y:100,w:40,h:200,iceSide:'left'}];
+const nearPlayer={x:180,y:250,w:38,h:43};
+assert(!wallHasIce(nearPlayer,iceWall,1,.8));
+assert(wallHasIce(nearPlayer,iceWall,1,2));
+console.log('PASS: playable animal characters, coin purchases, persistence, and wallHasIce distance check.');

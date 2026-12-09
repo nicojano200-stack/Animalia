@@ -45,4 +45,4 @@ export function wallContact(p,platforms,distance=.8){
 
 // Icy wall coatings reduce grip only on the coated face. The regular wall
 // jump is retained, but the hamster descends faster while holding toward ice.
-export function wallHasIce(p,platforms,side){return !!side&&platforms.some(b=>b.iceSide===(side===1?'left':'right')&&!b.oneWay&&b.kind!=='ramp'&&Math.min(p.y,b.y+b.h)-Math.max(p.y-p.h,b.y)>=6&&Math.abs(side===1?p.x+p.w/2-b.x:p.x-p.w/2-b.x-b.w)<.8);}
+export function wallHasIce(p,platforms,side,distance=.8){return !!side&&platforms.some(b=>b.iceSide===(side===1?'left':'right')&&!b.oneWay&&b.kind!=='ramp'&&Math.min(p.y,b.y+b.h)-Math.max(p.y-p.h,b.y)>=6&&Math.abs(side===1?p.x+p.w/2-b.x:p.x-p.w/2-b.x-b.w)<distance);}

@@ -76,3 +76,8 @@
 .mentor-dialogue{flex:1;min-width:0}
 @media(max-width:600px){.mentor-dialog{gap:6px;width:95vw}.mentor-dialog:has(#terrainGuide:not([hidden])){width:95vw}#mentorPortrait{width:clamp(74px,23vw,116px)}}
 @media(max-width:360px){#mentorPortrait{width:70px}.mentor-dialogue{padding:9px}}
+
+.character-art{width:68px;height:68px;object-fit:contain;filter:drop-shadow(0 2px 3px #47281f66)}
+.inventory-slot .character-art{width:92%;height:92%;object-fit:contain}
+.market-card .item-tagline{display:block;font-size:11px;opacity:.85;margin:-2px 0 6px}
+@media (max-width:700px){.character-art{width:50px;height:50px}}

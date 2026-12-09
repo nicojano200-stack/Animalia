@@ -1,7 +1,7 @@
 import {createTutorial,advanceTutorial,advanceReveal,revealPose,advanceTerrain,buildWallDemo,wallDemoFrame,advanceWallLesson} from './tutorial.js';
-import {loadFarm,saveFarm,farmAction,farmStage,farmRemaining,farmClock,SHOP_ITEMS,RESOURCE_ITEMS,DECOR_ITEMS,decorAvailable,createFarmUI,onboardingLevel,onboardingDone,canEnterOnboarding,completeOnboardingLesson} from './economy.js';
+import {loadFarm,saveFarm,farmAction,farmStage,farmRemaining,farmClock,SHOP_ITEMS,CHARACTER_ITEMS,RESOURCE_ITEMS,DECOR_ITEMS,decorAvailable,createFarmUI,onboardingLevel,onboardingDone,canEnterOnboarding,completeOnboardingLesson} from './economy.js';
 import {config,STEP,DEFAULT_CONFIG} from './config.js';
-import {createHamsterRig,drawHamsterRig} from './hamster.js?v=9';
+import {createHamsterRig,drawHamsterRig} from './hamster.js?v=10';
 import {localDeveloperSkin,DEVELOPER_CHARACTER_SKIN} from './local-character.js';
 import {createInput,emptyInput} from './input.js';
 import {spawnPlayer,updatePlayer} from './player.js';
@@ -12,7 +12,7 @@ import {makeBubble,makeEmoteBubble,tickBubble,drawWorldSpeech} from './bubbles.j
 import {createBackground} from './background.js';
 import {createShaman,previewObject,canPlace,placeObject,updateShaman,worldFor,TOOLS} from './shaman.js';
 import {createCamera,resizeCamera,updateCamera,screenToWorld} from './camera.js';
-import {createUI} from './ui.js?v=9';
+import {createUI} from './ui.js?v=10';
 import {EMOTES,loadEmoteImages} from './emotes.js';
 import {createAudio} from './audio.js';
 import {burst,updateParticles,drawParticles} from './particles.js';
@@ -125,8 +125,16 @@ export async function boot(){let level=await loadLevel();const bg=createBackgrou
     for(const s of level.signs||[]){if(s.compact){ctx.save();ctx.font='bold 9px sans-serif';const sw=ctx.measureText(s.label).width+13;line(ctx,[[s.x,s.y],[s.x,s.y-19]],'#80533f',2);rounded(ctx,s.x-sw/2,s.y-31,sw,14,4,'#e5bd8a','#825642');ctx.fillStyle='#634438';ctx.textAlign='center';ctx.fillText(s.label,s.x,s.y-21);ctx.restore();continue;}line(ctx,[[s.x,s.y],[s.x,s.y-46]],'#80533f',4);rounded(ctx,s.x-Math.max(37,s.label.length*3.7),s.y-52,Math.max(74,s.label.length*7.4),21,5,'#d4a36f','#825642');ctx.fillStyle='#634438';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(s.label,s.x,s.y-38);}
     if(ghostEnabled&&!state.assisted&&state.status==='playing'&&replay){const g=sampleReplay(replay,elapsed,level.playerScale||1);if(g&&Math.hypot(g.x-p.x,g.y-p.y)>18*(p.scale||1)){ctx.save();ctx.globalAlpha=.30;ctx.translate(g.x,g.y);ctx.scale(g.scale,g.scale);drawHamsterRig(ctx,{...g,x:0,y:0},config,null,{time:elapsed});ctx.restore();ctx.save();ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillStyle='#d6f9ff';ctx.strokeStyle='#5b557b';ctx.lineWidth=2;ctx.strokeText('BEST GHOST',g.x,g.y-60*g.scale);ctx.fillText('BEST GHOST',g.x,g.y-60*g.scale);ctx.restore();}}
     const equipped = slot => SHOP_ITEMS.find(item => item.id === farm.equipped?.[slot]);
+    const charItem = CHARACTER_ITEMS.find(item => item.id === farm.equipped?.character);
     const fur = equipped('fur');
     const skin = {clothing: equipped('outfit'), hat: equipped('hat')};
+    if (charItem?.variant) {
+      skin.variant = charItem.variant;
+      skin.fur = charItem.fur;
+      skin.cream = charItem.cream;
+      skin.eyes = charItem.eyes;
+      skin.eyeStyle = charItem.eyeStyle;
+    }
     if (fur) skin.fur = fur.color;
     ctx.save();
     ctx.translate(p.x,p.y);
