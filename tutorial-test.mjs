@@ -73,7 +73,7 @@ assert(farmAction(charSave,'character','hamster'));assert.equal(charSave.equippe
 assert(farmAction(charSave,'character','bunny'));assert.equal(charSave.equipped.character,'bunny');assert.equal(charSave.coins,60);assert(charSave.owned.includes('bunny'));
 assert(farmAction(charSave,'character','hamster'));assert.equal(charSave.equipped.character,'hamster');
 assert(farmAction(charSave,'character','bunny'));assert.equal(charSave.coins,60);
-assert(!farmAction(charSave,'character','fox'));
+charSave.coins=50;assert(!farmAction(charSave,'character','fox'));
 charSave.coins=55;assert(farmAction(charSave,'character','fox'));assert.equal(charSave.coins,0);assert.equal(charSave.equipped.character,'fox');
 saveFarm(store,charSave);assert.equal(loadFarm(store).equipped.character,'fox');
 const {wallHasIce}=await import('./src/physics.js');
