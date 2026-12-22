@@ -95,3 +95,16 @@ const gliding=snStep({...spawnPlayer({x:100,y:100}),vx:100});assert.equal(glidin
 const near={...spawnPlayer({x:179.5,y:240}),vy:500};const snSlide=snStep(near,{...idle,right:true},shaft);assert(snSlide.wallSliding);assert(snSlide.vy<=90);const snKick=snStep(snSlide,{...idle,jump:true,jumpPressed:true,right:true},shaft);assert.equal(snKick.vx,-300);assert.equal(snKick.vy,-520+1500*STEP);assert(snKick.wallLock>0);const snRepeat=snStep(snKick,{...idle,jump:true,jumpPressed:true},shaft);assert(snRepeat.vy>snKick.vy);
 assert(applyMovementPreset(snappy,'classic'));assert.deepEqual(snappy,c);assert.equal(applyMovementPreset(snappy,'unknown'),false);
 console.log('PASS: supplied movement preset, gradual jump cut, fall multiplier, air drag, wall probe, wall kick, lock, and exact restoration of classic tuning.');
+
+// The collectible is rendered as a consistent Paw Coin, without leaking canvas state.
+const {drawPawCoin}=await import('./src/paw-coin.js');
+const coinCalls=[],coinStops=[];
+const coinCtx=new Proxy({createLinearGradient(){return {addColorStop(...args){coinStops.push(args);}};}},{
+  get:(target,key)=>key in target?target[key]:(...args)=>coinCalls.push([key,...args]),
+  set:(target,key,value)=>(target[key]=value,true)
+});
+drawPawCoin(coinCtx,10,20,16);
+for(const [name,count] of [['save',1],['restore',1],['arc',2],['ellipse',4]])assert.equal(coinCalls.filter(call=>call[0]===name).length,count);
+assert.equal(coinStops.length,3);
+assert.equal(LEVELS[2].signs[0].label,'PAW COIN SUMMIT');
+console.log('PASS: Paw Coin collectible renderer, balanced canvas state, and summit sign.');

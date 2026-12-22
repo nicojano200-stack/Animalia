@@ -1,7 +1,7 @@
-import {renderHamsterAtlas} from './hamster-atlas.js';
+import {renderHamsterAtlas} from './hamster-atlas.js?v=13';
 import {config} from './config.js';
 import {SHOP_ITEMS} from './economy.js';
-import {drawHamsterRig, HAMSTER_ANIMATIONS} from './hamster.js';
+import {drawHamsterRig, HAMSTER_ANIMATIONS} from './hamster.js?v=13';
 import {bodyRect} from './physics.js';
 import {spawnPlayer} from './player.js';
 
