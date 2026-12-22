@@ -8,8 +8,8 @@ Download or clone this repository and open `index.html` in your browser. For a s
 
 1. Click Next on the welcome panel.
 2. Walk left for 2 seconds (A), right for 2 seconds (D), and land after jumping at both glowing markers (W). The first marker is on the ground, the second on the block. Walking time counts actual grounded movement, and each marker counts once. Hold W for a higher jump.
-3. After all tasks, the game temporarily locks movement and performs a 5.4-second camera reveal: golden acorn, hamster hole, then back to the player. Both objects are hidden until their reveal.
-4. Collect the golden acorn and carry it to the hamster hole. A completion panel and confetti appear; Click Next to enter Tutorial 02: Meadow Discovery. Jump to catch the vine, swing with A/D, and jump off with W, then try grass, ice, the purple trampoline, chocolate and wood. Finish all six tasks and continue to Tutorial 03: watch a ghost demonstrate wall jumping, climb to the acorn at the top of the shaft, then return to your starting hole. Complete the lesson to unlock free practice. Press R to restart the current lesson.
+3. After all tasks, the game temporarily locks movement and performs a 5.4-second camera reveal: Paw Coin, hamster hole, then back to the player. Both objects are hidden until their reveal. The Paw Coin is a quest collectible; delivery does not directly increase the shop balance.
+4. Collect the Paw Coin and carry it to the hamster hole. A completion panel and confetti appear; Click Next to enter Tutorial 02: Meadow Discovery. Jump to catch the vine, swing with A/D, and jump off with W, then try grass, ice, the purple trampoline, chocolate and wood. Finish all six tasks and continue to Tutorial 03: watch a ghost demonstrate wall jumping, climb to the Paw Coin at the top of the shaft, then return to your starting hole. Complete the lesson to unlock free practice. Press R to restart the current lesson.
 
 ## Controls
 
@@ -17,7 +17,7 @@ A/D or Left/Right: walk. W: jump (Space and Up no longer jump). Shift: roll. Tab
 
 ## Level and implementation
 
-`levels/tutorial-01.json` defines an 1800 × 540 map with the original grass block and a longer floor so two-second walks fit comfortably. `jumpTargets` describes the two landing areas; `acorn` and `hole` define the delayed quest. `src/tutorial.js` implements the fixed-step tutorial state and camera interpolation. `src/main.js` integrates the state, objective collision, effects and camera; `src/ui.js` renders task progress. The existing character art, physics, backgrounds, chat, emotes, Shaman objects, and tuning values remain available. Tutorial completion does not award adventure medals or timed records.
+`levels/tutorial-01.json` defines an 1800 × 540 map with the original grass block and a longer floor so two-second walks fit comfortably. `jumpTargets` describes the two landing areas; `acorn` (legacy key for the Paw Coin) and `hole` define the delayed quest. `src/tutorial.js` implements the fixed-step tutorial state and camera interpolation. `src/main.js` integrates the state, objective collision, effects and camera; `src/ui.js` renders task progress. The existing character art, physics, backgrounds, chat, emotes, Shaman objects, and tuning values remain available. Tutorial completion does not award adventure medals or timed records.
 
 ## GitHub Pages
 
@@ -29,7 +29,7 @@ No build step is needed for the supplied project. After editing code or JSON, ru
 
 ## Tests
 
-Run `npm test` with Node.js (no dependencies). Both Classic and Snappy movement presets complete the tutorial, including the two marked landings, reveal sequence, acorn and home. Existing physics and asset tests also run. Optional: install Python Playwright and Chromium, then run `python browser-test.py /path/to/Animalia_Play.html`. This checks the transition to Tutorial 02, all 16 hamster clips, layered rendering, and collision bounds. It uses an instrumented in-memory copy with fixed-step advancement; the shipped game has no test hooks. Mobile-sized layout was checked, but real phone performance and touch playtesting remain unverified.
+Run `npm test` with Node.js (no dependencies). Both Classic and Snappy movement presets complete the tutorial, including the two marked landings, reveal sequence, Paw Coin and home. Existing physics and asset tests also run. Optional: install Python Playwright and Chromium, then run `python browser-test.py /path/to/Animalia_Play.html`. This checks the transition to Tutorial 02, all 16 hamster clips, layered rendering, and collision bounds. It uses an instrumented in-memory copy with fixed-step advancement; the shipped game has no test hooks. Mobile-sized layout was checked, but real phone performance and touch playtesting remain unverified.
 
 ## Tutorial 04 — Little Farmer
 After wall jumping, the guided shop opens. Choose from four playable animal characters (Meadow Hamster, Clover Bunny, Pebble Cat, and Maple Fox) with illustrated portraits and distinct in-game models; cosmetics and fur options can also be purchased with coins. Buy five free carrot seeds individually, choose garden plots, wait five real minutes per plant, harvest and sell for ten coins each. After the starter lesson, additional seeds cost three coins. Farm progress is stored in the browser; no account or server sync is included.

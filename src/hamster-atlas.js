@@ -1,5 +1,5 @@
 // Transparent, uniformly anchored atlas export for the layered hamster preview.
-import {HAMSTER_ANIMATIONS, drawHamsterRig} from './hamster.js';
+import {HAMSTER_ANIMATIONS, drawHamsterRig} from './hamster.js?v=13';
 import {spawnPlayer} from './player.js';
 import {config} from './config.js';
 // Sampling durations match the rig clips in hamster.js; keep them in sync.

@@ -48,7 +48,7 @@ export function advanceTerrain(t,prev,p,input,events){
 }
 
 // Generate a real physics replay of the lesson, independent of the player.
-// The ghost never collides with the live player or takes their acorn.
+// The ghost never collides with the live player or takes their Paw Coin.
 export function buildWallDemo(level,cfg){
  const world={width:level.width,platforms:level.platforms,fans:[],vines:[]};
  let p=spawnPlayer(level.spawn),dir=1,jumps=0,got=false,done=false,frames=[],jumped=false;
@@ -57,11 +57,11 @@ export function buildWallDemo(level,cfg){
   if(!got){
    if(p.y<level.acorn.y+130&&jumps>=2){
     const dx=level.acorn.x-p.x;dir=Math.abs(dx)>9?Math.sign(dx):0;
-    keys.jump=true;label='Reach the golden acorn';
+    keys.jump=true;label='Reach the Paw Coin';
    }else if(!jumped&&p.onGround){keys.jump=keys.jumpPressed=true;jumped=true;}
    else if(jumped&&p.wallSide&&!p.wallLock&&!p.onGround){dir=-p.wallSide;keys.jump=keys.jumpPressed=true;label=(dir>0?'D':'A')+' + W · Kick to the opposite wall';}
    else{keys.jump=true;label=(dir>0?'Hold D':'Hold A')+' · Reach the opposite wall';}
-   // When close to summit, still kick if touching a wall below the acorn.
+   // When close to summit, still kick if touching a wall below the Paw Coin.
    if(!keys.jumpPressed&&p.wallSide&&!p.wallLock&&!p.onGround&&p.y>level.acorn.y+55){dir=-p.wallSide;keys.jump=keys.jumpPressed=true;label=(dir>0?'D':'A')+' + W · Wall jump';}
    keys.left=dir<0;keys.right=dir>0;
   }else{
@@ -69,7 +69,7 @@ export function buildWallDemo(level,cfg){
   }
   const result=updatePlayer(p,keys,world,cfg,STEP);p=result.player;
   jumps+=result.events.filter(e=>e.type==='wallJump').length;
-  if(!got&&jumps>=2&&acornReached(level,p)){got=true;p.carrying=true;label='Acorn collected!';}
+  if(!got&&jumps>=2&&acornReached(level,p)){got=true;p.carrying=true;label='Paw Coin collected!';}
   frames.push({p:{...p},label,keys:{left:keys.left,right:keys.right,jump:keys.jumpPressed},jumps});
   if(got&&homeReached(level,p)){done=true;break;}
  }
@@ -94,15 +94,15 @@ export function mentorCue(s,farmLessonStage){
   if(!t.jumps[0])return cue('jump-one','Stand at the first glowing marker and press W. Land on the marker!','W');
   return cue('jump-two','Move toward the raised block and jump with D + W. Land on the second marker.','D + W');
  }
- if(t.phase==='reveal')return cue('reveal',t.revealTime<.7?'Well done!':t.revealTime<2.6?'Look, a golden acorn!':t.revealTime<3.55?'This is your hamster hole.':'Now collect the acorn and bring it home.');
- if(t.phase==='food')return s.player.carrying?cue('return','Carry the acorn back to the hamster hole. Jump over the block on the way.','A + W'):cue('pickup','Follow me to the golden acorn. Touch it to pick it up.','D');
+ if(t.phase==='reveal')return cue('reveal',t.revealTime<.7?'Well done!':t.revealTime<2.6?'Look, a Paw Coin!':t.revealTime<3.55?'This is your hamster hole.':'Now collect the Paw Coin and bring it home.');
+ if(t.phase==='food')return s.player.carrying?cue('return','Carry the Paw Coin back to the hamster hole. Jump over the block on the way.','A + W'):cue('pickup','Follow me to the Paw Coin. Touch it to pick it up.','D');
  if(t.phase==='terrain'){
   const next=TERRAIN_TASKS.find(q=>!t.terrainDone[q.id]);if(!next)return null;
   const advice={vine:'Jump with W to catch the vine, release W, swing with A or D, then press W again to let go.',grass:'Walk across the grass with D.',ice:'Move with D, then release it and watch the slide.',spring:'Step onto the purple trampoline and let it bounce you!',chocolate:'Hold D through the sticky chocolate ground.',wood:'Walk onto the wooden ground with D.'};
   return cue(next.id,advice[next.id],next.id==='vine'?'W → A/D → W':'D');
  }
  if(t.phase==='wall-demo')return cue('wall-watch','Watch my wall jumps, then repeat them.','A / D + W');
- if(t.phase==='wall-quest')return cue('wall-copy',s.player.carrying?'Bring the acorn back to the hole!':'Your turn! Jump toward a wall, press W again, then steer to the opposite wall.','A / D + W');
+ if(t.phase==='wall-quest')return cue('wall-copy',s.player.carrying?'Bring the Paw Coin back to the hole!':'Your turn! Jump toward a wall, press W again, then steer to the opposite wall.','A / D + W');
  if(s.levelId==='tutorial-04')return ({
  'shop-guide':cue('shop','First, open the Shop. Follow my example!','Click',['Open Shop','Choose Seeds']),
  buy:cue('buy','Buy five free carrot seeds, one at a time.','Click',['Seeds','Carrot seed','Buy 1 × 5']),

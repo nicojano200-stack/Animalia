@@ -28,7 +28,7 @@
       <button id="replay" type="button">Replay</button>
       <label><input id="mirror" type="checkbox"> Face left</label>
       <label><input id="hitbox" type="checkbox"> Show collision box</label>
-      <label><input id="carry" type="checkbox"> Carry acorn</label>
+      <label><input id="carry" type="checkbox"> Carry Paw Coin</label>
     </div>
   </fieldset>
   <fieldset>
@@ -50,10 +50,10 @@
 const script = document.createElement('script');
 if (location.protocol === 'file:') {
   script.dataset.entry = 'hamster-preview';
-  script.src = '../offline.js';
+  script.src = '../offline.js?v=13';
 } else {
   script.type = 'module';
-  script.src = './hamster-preview.js';
+  script.src = './hamster-preview.js?v=13';
 }
 document.body.append(script);
 </script>

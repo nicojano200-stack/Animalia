@@ -1,3 +1,4 @@
+import {drawPawCoin} from './paw-coin.js';
 // All poses use local world units with (0, 0) at the center of the feet.
 // Art and animation never write to the simulation's player object.
 const cycle = Math.PI * 2;
@@ -301,16 +302,13 @@ function drawHamsterReference(ctx,player,skin,name,face,age,pose,rig,options,fac
   }
   ctx.restore();
   if(player.carrying){
-    // Keep the collected acorn visible without altering inventory or collision.
-    ctx.save();ctx.lineWidth=1.3;
-    oval(ctx,16,-16,5.2,6.1,'#c57a46',outline,-.22);
-    oval(ctx,15,-19.5,5.7,2.9,'#a06640',outline,-.22);
-    oval(ctx,14,-16.7,1.2,2,'#f2bf77',null,-.22);ctx.restore();
+    // Draw the quest coin without altering inventory or collision.
+    drawPawCoin(ctx,16,-16,7,-.15);
   }
   return true;
 }
 
-// Original supplied player artwork: independent left/right rows and a carry row.
+// Original supplied player artwork: independent left/right rows; the obsolete carry row is unused.
 // 96px cells retain the sharper supplied image at near-original resolution; feet at 88px.
 const playerSpriteRows=Object.freeze({idle:[0,1,8],walk:[2,3,8],run:[2,3,8],jump:[4,5,7],fall:[4,5,7],land:[6,7,4],roll:[8,9,6]});
 let playerSpriteImage=null;
@@ -370,9 +368,8 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   const wrap=x=>((x%1)+1)%1;
   const moving=name==='walk'||name==='run';
   const phase=rig&&!options.clip?(moving?v.phase:v.idlePhase):wrap(age*(moving?(name==='run'?16:10):8)/8);
-  if(player.carrying&&name!=='roll'){
-    row=10;count=8;frame=Math.floor((rig&&!options.clip?v.carryPhase:wrap(age*(moving?12:8)/8))*count);
-  }else if(name==='roll'){
+  // Avoid the old baked-in acorn carry row; overlay the new coin on normal frames.
+  if(name==='roll'){
     if(age<.055)frame=0;
     else if(age<.10)frame=1;
     else frame=(left?1:2)+Math.floor((age-.10)*16)%3;
@@ -386,7 +383,7 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
   ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   // Avoid snapping a moving character to discrete pixel positions.
   // Preserve the continuously interpolated world coordinates.
-  if(left&&row!==10)ctx.scale(-1,1);
+  if(left)ctx.scale(-1,1);
   if(name==='roll'&&age>=.10){
     const radius=anchor*.43;
     ctx.translate(0,-radius);
@@ -399,7 +396,9 @@ function drawPlayerSprite(ctx,player,skin,name,age,rig,options,facing){
     if(!rig&&name==='idle')ctx.scale(1+.01*Math.sin(age*cycle),1+.02*Math.sin(age*cycle));
     ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
   }
-  ctx.restore();return true;
+  ctx.restore();
+  if(player.carrying)drawPawCoin(ctx,17,-20,8,-.15);
+  return true;
 }
 
 // Dedicated 16-frame teacher loop. It is presentation only, not a gameplay state.
@@ -481,8 +480,7 @@ function drawGuideFox(ctx,player,name,age,options,config){
   ctx.scale(1-.012*breath,1+.018*breath);
   ctx.drawImage(image,frame*unit,row*unit,unit,unit,-size/2,-anchor,size,size);
   if(player.carrying){
-    ctx.lineWidth=1.2;oval(ctx,15,-12,5.2,6.1,'#c57a46',outline,-.22);
-    oval(ctx,14,-15.5,5.7,2.9,'#a06640',outline,-.22);
+    drawPawCoin(ctx,15,-14,8,-.15);
   }
   ctx.restore();return true;
 }
@@ -507,7 +505,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   ctx.scale(facing === -1 ? -1 : 1,1);
   if(isDevFox&&(options.guide===true||options.ownerAppearance===true)){
     const talking=options.talking===true&&(name==='idle'||name==='wave');
-    if((talking||name==='idle')&&drawTeacherFox(ctx,age,talking)){ctx.restore();return;}
+    if((talking||name==='idle')&&drawTeacherFox(ctx,age,talking)){if(player.carrying)drawPawCoin(ctx,15,-14,8,-.15);ctx.restore();return;}
     // Dialogue must never show the old running fox while the teacher image loads.
     // Keep gameplay demonstrations and owner movement on their existing atlas.
     if(options.guide===true&&talking){
@@ -565,9 +563,7 @@ export function drawHamsterRig(ctx, player, config, rig = null, options = {}) {
   if (skin.clothing?.id === 'developer-cape') shape(ctx,paths.developerMantle,skin.clothing.accent,outline);
   else if (skin.clothing) shape(ctx, skin.clothing.id === 'dress' ? paths.dress : paths.shirt, skin.clothing.color, outline);
   if (player.carrying) {
-    oval(ctx,5,-16,6,7,'#c57a46',outline,-.22);
-    oval(ctx,4,-20,6.6,3.3,'#a06640',outline,-.22);
-    oval(ctx,3.6,-17,1.6,2.5,'#f2bf77',null,-.22);
+    drawPawCoin(ctx,5,-17,8,-.15);
   }
   if (!gripping) {
     const arms = name === 'roll' ? (player.carrying ? carryingArms : tuckedRoll) : pose;
